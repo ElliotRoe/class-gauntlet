@@ -23,7 +23,7 @@
     const chosen = $state.snapshot(setup);
     host.createPeril({
       draft: chosen.draft,
-      settings: { ...perilRules(), teams: solo ? null : { names: teamNames(chosen.teamCount), assign: 'auto' } },
+      settings: { ...perilRules(), teams: solo ? null : { names: teamNames(chosen.teamCount), assign: noDevices ? 'auto' : (chosen.assign ?? 'auto') } },
       noDevices,
     });
     goto('/host');
@@ -47,6 +47,12 @@
       <input type="number" min="2" max="8" bind:value={setup.teamCount} aria-label="Number of teams" />
       teams
     </label>
+    {#if !noDevices}
+      <label class="choose">
+        <input type="checkbox" checked={setup.assign === 'manual'} onchange={(e) => (setup.assign = e.currentTarget.checked ? 'manual' : 'auto')} />
+        Students choose their team
+      </label>
+    {/if}
   {/if}
   <span class="spacer"></span>
   <span class="tiles">{plural(tiles, 'tile')}</span>
@@ -101,6 +107,14 @@
     padding: 0.3rem 0.4rem;
     border-radius: 8px;
     border: 1px solid var(--line-strong);
+  }
+  .choose {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .choose input {
+    accent-color: var(--accent);
   }
   .spacer {
     flex: 1;

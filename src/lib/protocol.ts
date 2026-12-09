@@ -1,6 +1,9 @@
 import type { Help } from './game/types';
 import type { ClassicView } from './game/classic/views';
 import type { PerilView } from './game/peril/views';
+import type { CastlesView } from './game/castles/views';
+import type { CastlePatch } from './game/castles/engine';
+import type { Target } from './game/castles/types';
 import type { View } from './game/views';
 
 /** What a student's device sends the teacher's tab. */
@@ -17,6 +20,10 @@ export type StudentMessage =
   | { type: 'wager'; amount: number }
   | { type: 'pick'; column: number; row: number }
   | { type: 'choose-team'; teamId: string }
+  /** Castles (choose-team is shared with Peril!) */
+  | { type: 'castle-vote'; choice: number }
+  | { type: 'castle-target'; target: Target }
+  | { type: 'castle-design'; patch: CastlePatch }
   /** Classic */
   | { type: 'classic-answer'; choice: number }
   | { type: 'leave' }
@@ -27,7 +34,7 @@ export type HostMessage =
   | { type: 'welcome'; playerId: string; secret: string; nickname: string }
   /** The device can't join; `forget` means its saved seat is no good. */
   | { type: 'denied'; message: string; forget: boolean }
-  | { type: 'view'; view: View | PerilView | ClassicView }
+  | { type: 'view'; view: View | PerilView | ClassicView | CastlesView }
   /** A picture the view shows, sent once to each device before it's needed. */
   | { type: 'picture'; hash: string; mime: string; bytes: ArrayBuffer | Uint8Array }
   | { type: 'notice'; message: string }

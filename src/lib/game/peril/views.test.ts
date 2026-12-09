@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Column } from './types';
-import { createPerilSession, PerilEngine } from './engine';
+import { BUZZ_GRACE_MS, createPerilSession, PerilEngine } from './engine';
 import { buildPerilView } from './views';
 
 const board: Column[] = [
@@ -32,7 +32,7 @@ function teamGame() {
   const engine = new PerilEngine(
     createPerilSession({
       code: '123456',
-      settings: { teams: { names: ['Wyverns', 'Griffins'], assign: 'auto' } },
+      settings: { teams: { names: ['Wyverns', 'Griffins'], assign: 'auto' }, shuffleAnswers: false },
       clock,
     }),
     clock,
@@ -52,12 +52,13 @@ function teamGame() {
 }
 
 test('nobody sees the right answer, or where the Treasure Trove hides, before the reveal', () => {
-  const { engine, ids, view } = teamGame();
+  const { engine, ids, view, advance } = teamGame();
   const [ana, , cy] = ids; // Wyverns: Ana and Cy
   expect(JSON.stringify(view())).not.toContain('treasureTrove":true');
   engine.pickTile(0, 0);
   engine.armBuzzers();
   engine.buzz(ana);
+  advance(BUZZ_GRACE_MS);
   engine.answer(ana, 2);
   expect(view().open).toMatchObject({
     prompt: 'Question 0',
@@ -84,11 +85,12 @@ test('a Treasure Trove’s rich words stay hidden while Wagers are set, like its
 });
 
 test('a Team’s live tally and Wagers reach only its own members; others see how many have voted', () => {
-  const { engine, ids, view } = teamGame();
+  const { engine, ids, view, advance } = teamGame();
   const [ana, ben, cy] = ids;
   engine.pickTile(0, 0);
   engine.armBuzzers();
   engine.buzz(ana);
+  advance(BUZZ_GRACE_MS);
   engine.answer(ana, 1);
   expect(view(cy).open!.tally).toEqual([0, 1, 0]);
   expect(view(ben).open!.tally).toBeNull();
@@ -100,11 +102,12 @@ test('a Team’s live tally and Wagers reach only its own members; others see ho
 });
 
 test('final standings rank Teams, with each student’s right votes and buzzes won', () => {
-  const { engine, ids, view } = teamGame();
+  const { engine, ids, view, advance } = teamGame();
   const [, ben, , dee] = ids;
   engine.pickTile(0, 0);
   engine.armBuzzers();
   engine.buzz(ben);
+  advance(BUZZ_GRACE_MS);
   engine.answer(ben, 2);
   engine.answer(dee, 2);
   engine.next();

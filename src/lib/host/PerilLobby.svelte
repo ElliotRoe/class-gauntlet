@@ -9,6 +9,7 @@
   import { Dices, Settings } from '@lucide/svelte';
   import JoinBanner from './JoinBanner.svelte';
   import PerilRulesDialog from './PerilRulesDialog.svelte';
+  import MusicButton from './MusicButton.svelte';
 
   const s = $derived(host.peril!);
   const solo = $derived(!s.settings.teams);
@@ -67,6 +68,7 @@
 
   <div class="bar">
     <button class="icon-btn" onclick={() => rules.open()} aria-label="Rules" title="Rules"><Settings size={22} /></button>
+    <MusicButton size="lobby" />
     {#if !s.noDevices}<span class="count"
       ><strong>{s.players.length}</strong> {s.players.length === 1 ? 'player' : 'players'}</span
     >{/if}

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { Column } from './types';
 import type { Question } from '../types';
-import { createPerilSession, PerilEngine } from './engine';
-import type { PerilSettings } from './types';
+import { BUZZ_GRACE_MS, createPerilSession, PerilEngine } from './engine';
+import { DEFAULT_PERIL_SETTINGS, type PerilSettings } from './types';
 
 const question = (id: string, correct = 1): Question => ({
   id,
@@ -30,7 +30,7 @@ function setup(names: string[], settings: Partial<PerilSettings> = {}) {
     now: () => now,
     random: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
   };
-  const engine = new PerilEngine(createPerilSession({ code: '123456', settings, clock }), clock);
+  const engine = new PerilEngine(createPerilSession({ code: '123456', settings: { shuffleAnswers: false, ...settings }, clock }), clock);
   const ids = names.map((nickname) => {
     const joined = engine.join({ nickname });
     if (!joined.ok) throw new Error(joined.message);
@@ -42,7 +42,7 @@ function setup(names: string[], settings: Partial<PerilSettings> = {}) {
 
 describe('Peril! Solo', () => {
   test('the player in Control picks a Tile; the first Buzz answers, and a right answer scores and takes Control', () => {
-    const { engine, ids, ok } = setup(['Ana', 'Ben']);
+    const { engine, ids, ok, advance } = setup(['Ana', 'Ben']);
     const [ana, ben] = ids;
     ok(engine.startBoard(board()));
     expect(engine.session.phase).toBe('BOARD');
@@ -56,6 +56,7 @@ describe('Peril! Solo', () => {
 
     ok(engine.armBuzzers());
     ok(engine.buzz(other));
+    advance(BUZZ_GRACE_MS);
     expect(engine.buzz(control).ok).toBe(false); // too late
     expect(engine.session.phase).toBe('ANSWERING');
     ok(engine.answer(other, 1));
@@ -69,18 +70,20 @@ describe('Peril! Solo', () => {
   });
 
   test('a wrong answer loses the value and re-arms buzzers for everyone who hasn’t tried; when nobody is left, the answer shows', () => {
-    const { engine, ids, ok } = setup(['Ana', 'Ben']);
+    const { engine, ids, ok, advance } = setup(['Ana', 'Ben']);
     const [ana, ben] = ids;
     ok(engine.startBoard(board()));
     const control = engine.session.control!;
     ok(engine.pickTile(1, 0, control));
     ok(engine.armBuzzers());
     ok(engine.buzz(ana));
+    advance(BUZZ_GRACE_MS);
     ok(engine.answer(ana, 0));
     expect(engine.player(ana)!.points).toBe(-100);
     expect(engine.session.phase).toBe('BUZZING');
     expect(engine.buzz(ana).ok).toBe(false);
     ok(engine.buzz(ben));
+    advance(BUZZ_GRACE_MS);
     ok(engine.answer(ben, 2));
     expect(engine.player(ben)!.points).toBe(-100);
     expect(engine.session.phase).toBe('REVEAL');
@@ -89,11 +92,12 @@ describe('Peril! Solo', () => {
   });
 
   test('without the penalty setting a wrong answer costs nothing', () => {
-    const { engine, ids, ok } = setup(['Ana', 'Ben'], { wrongAnswerPenalty: false });
+    const { engine, ids, ok, advance } = setup(['Ana', 'Ben'], { wrongAnswerPenalty: false });
     ok(engine.startBoard(board()));
     ok(engine.pickTile(0, 0));
     ok(engine.armBuzzers());
     ok(engine.buzz(ids[0]));
+    advance(BUZZ_GRACE_MS);
     ok(engine.answer(ids[0], 0));
     expect(engine.player(ids[0])!.points).toBe(0);
   });
@@ -121,6 +125,7 @@ describe('Peril! Solo', () => {
     ok(engine.pickTile(0, 1));
     ok(engine.armBuzzers());
     ok(engine.buzz(ids[1]));
+    advance(BUZZ_GRACE_MS);
     advance(10_000);
     expect(engine.tick()).toBe(true);
     expect(engine.player(ids[1])!.points).toBe(-200);
@@ -128,11 +133,12 @@ describe('Peril! Solo', () => {
   });
 
   test('after the last Tile the standings come up, and another board can follow with the same players', () => {
-    const { engine, ids, ok } = setup(['Ana']);
+    const { engine, ids, ok, advance } = setup(['Ana']);
     ok(engine.startBoard([{ title: 'Only', tiles: board()[0].tiles.slice(0, 1) }]));
     ok(engine.pickTile(0, 0));
     ok(engine.armBuzzers());
     ok(engine.buzz(ids[0]));
+    advance(BUZZ_GRACE_MS);
     ok(engine.answer(ids[0], 1));
     ok(engine.next());
     expect(engine.session.phase).toBe('FINAL');
@@ -198,9 +204,10 @@ describe('Peril! Teams', () => {
   }
 
   test('any member buzzes for the Team; the most-voted choice is its answer, closing once everyone has voted', () => {
-    const { engine, ids, ok, wyverns } = teamGame();
+    const { engine, ids, ok, advance, wyverns } = teamGame();
     const [ana, ben, cy, dee, eve] = ids;
     ok(engine.buzz(cy));
+    advance(BUZZ_GRACE_MS);
     expect(engine.session.open!.answering).toBe(wyverns);
     expect(engine.answer(ben, 1).ok).toBe(false); // not on the Team
     ok(engine.answer(ana, 1));
@@ -221,6 +228,7 @@ describe('Peril! Teams', () => {
     const { engine, ids, ok, advance, wyverns, griffins } = teamGame();
     const [ana, ben, cy, dee] = ids;
     ok(engine.buzz(ana));
+    advance(BUZZ_GRACE_MS);
     ok(engine.answer(cy, 1));
     ok(engine.answer(ana, 2));
     advance(15_000);
@@ -233,6 +241,7 @@ describe('Peril! Teams', () => {
     expect(engine.session.phase).toBe('BUZZING');
     expect(engine.buzz(cy).ok).toBe(false);
     ok(engine.buzz(dee));
+    advance(BUZZ_GRACE_MS);
     advance(15_000);
     engine.tick();
     expect(engine.session.open!.result).toMatchObject({
@@ -249,6 +258,7 @@ describe('Peril! Teams', () => {
     const { engine, ids, ok, advance } = teamGame();
     const [, ben, , dee] = ids;
     ok(engine.buzz(ben));
+    advance(BUZZ_GRACE_MS);
     ok(engine.answer(dee, 1));
     advance(15_000);
     engine.tick();
@@ -257,6 +267,7 @@ describe('Peril! Teams', () => {
     const tie = teamGame();
     const [ana, , cy, , eve] = tie.ids;
     tie.ok(tie.engine.buzz(eve));
+    tie.advance(BUZZ_GRACE_MS);
     tie.ok(tie.engine.answer(ana, 0));
     tie.ok(tie.engine.answer(cy, 1));
     tie.advance(15_000);
@@ -267,7 +278,7 @@ describe('Peril! Teams', () => {
 
 describe('Peril! Treasure Trove', () => {
   test('Solo: whoever picks it wagers between 5 and their score (or 500), then answers alone', () => {
-    const { engine, ids, ok } = setup(['Ana', 'Ben'], { wrongAnswerPenalty: false });
+    const { engine, ids, ok, advance } = setup(['Ana', 'Ben'], { wrongAnswerPenalty: false });
     ok(engine.startBoard(board('a2')));
     const control = engine.session.control!;
     const other = ids.find((id) => id !== control)!;
@@ -320,7 +331,7 @@ describe('Peril! Treasure Trove', () => {
 
 describe('Peril! room', () => {
   test('a removed student can’t come back, and an ended game takes nobody new', () => {
-    const { engine, ids, ok } = setup(['Ana', 'Ben']);
+    const { engine, ids, ok, advance } = setup(['Ana', 'Ben']);
     const ana = engine.player(ids[0])!;
     ok(engine.kick(ana.id));
     expect(engine.session.players.map((p) => p.nickname)).toEqual(['Ben']);
@@ -339,6 +350,32 @@ describe('Peril! rules', () => {
     ok(engine.startBoard(board()));
     expect(engine.updateSettings({ treasureTrove: false }).ok).toBe(false);
   });
+
+  test('answers and Team Votes can take up to 600 seconds; buzzing and wagering up to 60', () => {
+    const { engine, ok } = setup(['Ana']);
+    ok(engine.updateSettings({ answerSeconds: 600, voteSeconds: 600 }));
+    expect(engine.updateSettings({ answerSeconds: 601 })).toEqual({ ok: false, message: 'Seconds to answer must be 3 to 600.' });
+    expect(engine.updateSettings({ voteSeconds: 4 })).toEqual({ ok: false, message: 'Seconds for a Team to vote must be 5 to 600.' });
+    expect(engine.updateSettings({ buzzSeconds: 61 })).toEqual({ ok: false, message: 'Seconds to buzz must be 3 to 60.' });
+    expect(engine.updateSettings({ wagerSeconds: 61 })).toEqual({ ok: false, message: 'Seconds to wager must be 5 to 60.' });
+    expect(engine.session.settings).toMatchObject({ answerSeconds: 600, voteSeconds: 600, buzzSeconds: 10, wagerSeconds: 15 });
+  });
+});
+
+describe('Peril! after a Buzz', () => {
+  test('answers are ignored for a moment after a Buzz, so a second tap can’t land on an answer', () => {
+    const { engine, ids, ok, advance } = setup(['Ana', 'Ben']);
+    ok(engine.startBoard(board()));
+    ok(engine.pickTile(0, 0, engine.session.control!));
+    ok(engine.armBuzzers());
+    ok(engine.buzz(ids[0]));
+    expect(engine.answer(ids[0], 0)).toEqual({ ok: false, message: 'Look at the answers first.' });
+    advance(799);
+    expect(engine.answer(ids[0], 0).ok).toBe(false);
+    advance(1);
+    ok(engine.answer(ids[0], 1));
+    expect(engine.session.open!.result).toMatchObject({ correct: true });
+  });
 });
 
 describe('Peril! with no student devices', () => {
@@ -347,7 +384,7 @@ describe('Peril! with no student devices', () => {
     let seed = 3;
     const clock = { now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 };
     const engine = new PerilEngine(
-      createPerilSession({ code: '123456', settings: { teams: { names: ['Red', 'Blue'], assign: 'auto' } }, noDevices: true, clock }),
+      createPerilSession({ code: '123456', settings: { teams: { names: ['Red', 'Blue'], assign: 'auto' }, shuffleAnswers: false }, noDevices: true, clock }),
       clock,
     );
     const ok = (result: { ok: boolean; message?: string }) => expect(result).toEqual({ ok: true });
@@ -397,5 +434,65 @@ describe('Peril! with no student devices', () => {
     expect(engine.session.open!.deadline).toBeNull();
     ok(engine.answerFor(1));
     expect(engine.session.teams.find((t) => t.id === holder)!.points).toBe(500);
+  });
+});
+
+describe('Peril! answers', () => {
+  test('with Shuffle the answers on, a Tile’s choices are mixed up when it is picked, and the right answer moves with them', () => {
+    let seed = 11;
+    let now = 1_000_000;
+    const advance = (ms: number) => (now += ms);
+    const clock = { now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 };
+    const engine = new PerilEngine(createPerilSession({ code: '123456', settings: { shuffleAnswers: true }, clock }), clock);
+    expect(DEFAULT_PERIL_SETTINGS.shuffleAnswers).toBe(true);
+    const wordy = (id: string): Question => ({ id, prompt: id, choices: ['right', 'wrong 1', 'wrong 2', 'wrong 3'], correct: 0 });
+    const ids = ['Ana', 'Ben'].map((nickname) => {
+      const joined = engine.join({ nickname });
+      if (!joined.ok) throw new Error(joined.message);
+      return joined.player.id;
+    });
+    const columns: Column[] = ['a', 'b', 'c'].map((c) => ({
+      title: c,
+      tiles: [1, 2].map((row) => ({ value: row * 100, question: wordy(`${c}${row}`), treasureTrove: false })),
+    }));
+    expect(engine.startBoard(columns).ok).toBe(true);
+    const corrects = new Set<number>();
+    for (let column = 0; column < 3; column++) {
+      for (let row = 0; row < 2; row++) {
+        expect(engine.pickTile(column, row).ok).toBe(true);
+        const q = engine.openTile!.question;
+        expect([...q.choices].sort()).toEqual(['right', 'wrong 1', 'wrong 2', 'wrong 3']);
+        expect(q.choices[q.correct]).toBe('right');
+        corrects.add(q.correct);
+        expect(engine.armBuzzers().ok).toBe(true);
+        const answerer = ids[0];
+        expect(engine.buzz(answerer).ok).toBe(true);
+        advance(BUZZ_GRACE_MS);
+        expect(engine.answer(answerer, q.correct).ok).toBe(true);
+        expect(engine.session.open!.result!.correct).toBe(true);
+        expect(engine.next().ok).toBe(true);
+      }
+    }
+    expect(corrects.size).toBeGreaterThan(1);
+  });
+});
+
+
+describe('Peril! clock', () => {
+  test('the teacher can add time to whichever clock is running', () => {
+    const { engine, ids, ok, advance } = setup(['Ana', 'Ben'], { buzzSeconds: 10, answerSeconds: 10 });
+    ok(engine.startBoard(board()));
+    expect(engine.extendTime(5).ok).toBe(false); // nothing is running on the board
+    ok(engine.pickTile(0, 0, engine.session.control!));
+    ok(engine.armBuzzers());
+    ok(engine.extendTime(5));
+    advance(14_000);
+    expect(engine.tick()).toBe(false);
+    ok(engine.buzz(ids[0]));
+    ok(engine.extendTime(30));
+    advance(39_000);
+    expect(engine.tick()).toBe(false);
+    advance(1_000);
+    expect(engine.tick()).toBe(true);
   });
 });

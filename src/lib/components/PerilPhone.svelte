@@ -3,10 +3,12 @@
   // Control, slam the buzzer, answer (or vote with your Team), and wager on a
   // Treasure Trove.
   import Rich from '../rich/Rich.svelte';
+  import { BUZZ_GRACE_MS } from '../game/peril/types';
   import type { PerilView } from '../game/peril/views';
   import { student } from '../student.svelte';
   import AnswerBlock from './AnswerBlock.svelte';
   import Avatar from './Avatar.svelte';
+  import TroveChest from './art/TroveChest.svelte';
 
   let { view, seconds }: { view: PerilView; seconds: number | null } = $props();
 
@@ -20,6 +22,22 @@
   );
   const letter = (i: number | null | undefined) => (i == null ? '' : String.fromCharCode(65 + i));
   let wager = $state(100);
+
+  // Right after a Buzz the answers wait a moment (the engine ignores them too),
+  // so the tap that buzzed can't land on an answer block.
+  const buzzKey = $derived(
+    phase === 'ANSWERING' && open?.buzzer && !open.treasureTrove ? `${open.column}:${open.row}:${open.lockedOut.length}` : null,
+  );
+  let settling = $state(false);
+  $effect(() => {
+    if (!buzzKey) return;
+    settling = true;
+    const timer = setTimeout(() => (settling = false), BUZZ_GRACE_MS);
+    return () => {
+      clearTimeout(timer);
+      settling = false;
+    };
+  });
 
   const mood = $derived.by(() => {
     if (phase === 'REVEAL' && open?.result && answeringIsMine)
@@ -98,11 +116,13 @@
         </div>
       {/if}
     {:else if phase === 'READING'}
+      {#if open?.prompt != null}<div class="prompt"><Rich rich={open.rich?.prompt} text={open.prompt} /></div>{/if}
       <div class="moment">
         <h1>Read the question</h1>
         <p>Get ready to buzz…</p>
       </div>
     {:else if phase === 'BUZZING'}
+      {#if open?.prompt != null}<div class="prompt"><Rich rich={open.rich?.prompt} text={open.prompt} /></div>{/if}
       {#if me.canBuzz}
         <button class="buzzer" onclick={() => student.buzz()}>BUZZ!</button>
       {:else}
@@ -111,6 +131,10 @@
           <p>Others may buzz now.</p>
         </div>
       {/if}
+    {:else if phase === 'ANSWERING' && settling && open}
+      <div class="moment">
+        <h1 class="shout">{view.solo ? open.buzzer : open.answering} buzzed!</h1>
+      </div>
     {:else if phase === 'WAGERING'}
       {#if me.canWager}
         <form
@@ -120,7 +144,8 @@
             student.wager(wager);
           }}
         >
-          <h1>💰 Treasure Trove!</h1>
+          <TroveChest scale={2} />
+          <h1>Treasure Trove!</h1>
           <p>
             How many points will you stake? Between 5 and {me.maxWager}.{view.solo
               ? ''
@@ -373,7 +398,7 @@
     border-radius: 50%;
     aspect-ratio: 1;
     align-self: center;
-    width: min(80vw, 22rem);
+    width: min(80vw, 22rem, 52dvh);
     flex: none;
     border: 6px solid var(--amber-strong);
     background: radial-gradient(circle at 40% 35%, #e0543d, var(--gules) 60%, #7a2416);

@@ -29,6 +29,12 @@ test('students can’t join when no live connection opens, and the code says why
   expect(judge({ ...fine, online: false }).code).toBe('OFFLINE');
 });
 
+test('when students can’t join, the advice offers playing with no student devices', () => {
+  const no = (answer: string, live?: string) => judge({ ...fine, servers: [{ host: 'peer.classgauntlet.com', answer, live }] }).advice;
+  for (const advice of [no('TypeError: Failed to fetch'), no('filtered'), no('ok', 'blocked (the connection failed)')])
+    expect(advice).toEndWith('Or turn off Use student devices and play from the board.');
+});
+
 test('a blocked relay still lets the teacher host, with a warning', () => {
   expect(judge({ ...fine, relayLogins: 'none (answered 503: Relay is not set up)' })).toMatchObject({ level: 'partial', code: 'NO-RELAY' });
   expect(judge({ ...fine, routes: { host: 1, srflx: 1, relay: 0 } })).toMatchObject({ level: 'partial', code: 'RELAY-BLOCKED' });

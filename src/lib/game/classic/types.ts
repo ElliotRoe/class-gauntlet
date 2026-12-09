@@ -9,12 +9,16 @@ import type { Question } from '../types';
 
 export type ClassicSettings = {
   timerSeconds: number;
+  /** Questions open with no deadline, and the teacher locks the answers. Absent (off) in games saved before it existed. */
+  noTimeLimit?: boolean;
   /** Off: right or wrong only. On: points for right answers, more for quick ones. */
   scoring: boolean;
   shuffleQuestions: boolean;
+  /** Each question's choices in a new order when it opens. Absent (off) in games saved before it existed. */
+  shuffleAnswers: boolean;
 };
 
-export const DEFAULT_CLASSIC_SETTINGS: ClassicSettings = { timerSeconds: 20, scoring: false, shuffleQuestions: false };
+export const DEFAULT_CLASSIC_SETTINGS: ClassicSettings = { timerSeconds: 20, noTimeLimit: false, scoring: false, shuffleQuestions: false, shuffleAnswers: true };
 
 export type ClassicPlayer = {
   id: string;

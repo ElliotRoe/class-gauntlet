@@ -3,6 +3,9 @@ import { createPeer, keepAlive, roomPrefix } from './peer';
 import type { Help } from './game/types';
 import type { ClassicView } from './game/classic/views';
 import type { PerilView } from './game/peril/views';
+import type { CastlesView } from './game/castles/views';
+import type { CastlePatch } from './game/castles/engine';
+import type { Target } from './game/castles/types';
 import type { View } from './game/views';
 import type { HostMessage, StudentMessage } from './protocol';
 import { receivePicture } from './rich/pictures.svelte';
@@ -36,6 +39,13 @@ function saveSeat(code: string, seat: Seat | null) {
   }
 }
 
+/** What a phone that's online but can't reach the game should say: usually the school network is in the way. */
+export const CANT_REACH_GAME =
+  'This device can’t reach the game. The school network may be blocking it: ask your teacher to run the Connection Check.';
+
+/** Whether this device says it's online (it may still be behind a filter). */
+export const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+
 export type PlayerStatus =
   | 'idle'
   | 'connecting'
@@ -53,6 +63,7 @@ class StudentLink {
   view = $state.raw<View | null>(null);
   perilView = $state.raw<PerilView | null>(null);
   classicView = $state.raw<ClassicView | null>(null);
+  castlesView = $state.raw<CastlesView | null>(null);
   /** When the class's answers lock (Peril!: when the running clock ends), on this device's clock. */
   deadline = $state<number | null>(null);
   problem = $state('');
@@ -105,7 +116,7 @@ class StudentLink {
         }
       } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(error.type)) {
         if (this.status === 'playing') this.status = 'reconnecting';
-        this.problem = 'Can’t reach the internet. Still trying…';
+        this.problem = online() ? CANT_REACH_GAME : 'Can’t reach the internet. Still trying…';
       } else if (error.type === 'browser-incompatible') {
         this.status = 'denied';
         this.problem = 'This browser can’t join. Try Chrome, Safari, Edge or Firefox.';
@@ -162,10 +173,11 @@ class StudentLink {
       }
       case 'view': {
         const view = message.view;
-        const remainingMs = view.mode === 'peril' ? view.open?.remainingMs : view.question?.remainingMs;
+        const remainingMs = view.mode === 'peril' || view.mode === 'castles' ? view.open?.remainingMs : view.question?.remainingMs;
         this.view = view.mode === 'champion' ? view : null;
         this.perilView = view.mode === 'peril' ? view : null;
         this.classicView = view.mode === 'classic' ? view : null;
+        this.castlesView = view.mode === 'castles' ? view : null;
         this.deadline = remainingMs != null ? Date.now() + remainingMs : null;
         if (view.phase === 'ENDED') saveSeat(this.code, null);
         break;
@@ -240,6 +252,19 @@ class StudentLink {
     this.#send({ type: 'classic-answer', choice });
   }
 
+  /** Castles: a vote on the answer, on what to attack, and a change to the Team's Castle. */
+  castleVote(choice: number) {
+    this.#send({ type: 'castle-vote', choice });
+  }
+
+  castleTarget(target: Target) {
+    this.#send({ type: 'castle-target', target });
+  }
+
+  castleDesign(patch: CastlePatch) {
+    this.#send({ type: 'castle-design', patch });
+  }
+
   chooseTeam(teamId: string) {
     this.#send({ type: 'choose-team', teamId });
   }
@@ -264,6 +289,7 @@ class StudentLink {
       this.view = null;
       this.perilView = null;
       this.classicView = null;
+      this.castlesView = null;
     }
   }
 }

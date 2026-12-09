@@ -5,6 +5,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import ChampionLogo from '#lib/components/art/ChampionLogo.svelte';
+  import CastlesLogo from '#lib/components/art/CastlesLogo.svelte';
   import ClassicLogo from '#lib/components/art/ClassicLogo.svelte';
   import PerilLogo from '#lib/components/art/PerilLogo.svelte';
   import SuggestGameDialog from '#lib/components/SuggestGameDialog.svelte';
@@ -13,8 +14,11 @@
   import { playsWithoutDevices, savePlaysWithoutDevices } from '#lib/host/setup.ts';
   import StudentDevices from '#lib/setup/StudentDevices.svelte';
   import { plural } from '#lib/words.ts';
+  import { MAX_PLAYERS } from '#lib/game/engine.ts';
 
-  type Mode = 'champion' | 'peril' | 'classic';
+  const upTo = `Up to ${MAX_PLAYERS} students`;
+
+  type Mode = 'champion' | 'peril' | 'classic' | 'castles';
   const games: { id: Mode; name: string; tagline: string; how: string[]; players: string; length: string }[] = [
     {
       id: 'champion',
@@ -25,7 +29,7 @@
         'Then the Champion answers alone, with three lifelines up their sleeve.',
         'Classmates who miss when the Champion is right fall to the Comeback Crew, and keep playing for smaller points.',
       ],
-      players: 'Whole class, one Champion at a time',
+      players: `Whole class, one Champion at a time. ${upTo}`,
       length: 'About 10 minutes a round',
     },
     {
@@ -37,7 +41,7 @@
         'Whoever has control picks a tile. Arm the buzzers; the first to buzz answers. Teams vote together.',
         'A wrong answer costs the tile’s value. One tile hides the Treasure Trove: wager your points on it.',
       ],
-      players: 'Solo or teams',
+      players: `Solo or teams. ${upTo}`,
       length: '15–25 minutes a board',
     },
     {
@@ -49,8 +53,20 @@
         'The answer shows with how many chose each option, never who, so nobody is singled out.',
         'At the end, a report shows how each student did and which questions the class found hardest. Points are off unless you turn them on.',
       ],
-      players: 'Whole class, each on their own',
+      players: `Whole class, each on their own. ${upTo}`,
       length: 'As long as your questions',
+    },
+    {
+      id: 'castles',
+      name: 'Castles',
+      tagline: 'Teams build a castle each, then answer to knock bricks out of the others.',
+      how: [
+        'Teams design their castles in the lobby, then take turns answering, in an order shown on the board.',
+        'A right answer knocks two bricks out of the castle the team chooses, or raises a shield that blocks the next attack. Miss, and the next team can steal it for one brick.',
+        'A team whose castle is destroyed plays on as Rogues. The last castle standing wins, or end the game when the bell rings.',
+      ],
+      players: `Teams of 2–4. ${upTo}`,
+      length: 'As long as you like',
     },
   ];
 
@@ -90,7 +106,9 @@
           ? 'Peril!'
           : resumable.session.mode === 'classic'
             ? `Classic · ${resumable.session.title}`
-            : `Champion · ${resumable.session.setTitle}`} · {plural(resumable.session.players.length, 'player')}
+            : resumable.session.mode === 'castles'
+              ? `Castles · ${resumable.session.title}`
+              : `Champion · ${resumable.session.setTitle}`} · {plural(resumable.session.players.length, 'player')}
       </span>
     </div>
     <button class="btn-primary" onclick={resume}>Resume</button>
@@ -105,7 +123,7 @@
       {#each games as g (g.id)}
         <li>
           <button class="tile" class:on={chosen === g.id} onclick={() => (chosen = g.id)} aria-pressed={chosen === g.id} aria-label={g.name}>
-            {#if g.id === 'champion'}<ChampionLogo size={320} />{:else if g.id === 'peril'}<PerilLogo size={320} />{:else}<ClassicLogo size={320} />{/if}
+            {#if g.id === 'champion'}<ChampionLogo size={320} />{:else if g.id === 'peril'}<PerilLogo size={320} />{:else if g.id === 'castles'}<CastlesLogo size={320} />{:else}<ClassicLogo size={320} />{/if}
           </button>
         </li>
       {/each}
@@ -120,7 +138,7 @@
   </section>
 
   <aside class="preview" aria-label="{game.name} preview">
-    {#if chosen === 'champion'}<ChampionLogo size={360} />{:else if chosen === 'peril'}<PerilLogo size={360} />{:else}<ClassicLogo size={360} />{/if}
+    {#if chosen === 'champion'}<ChampionLogo size={360} />{:else if chosen === 'peril'}<PerilLogo size={360} />{:else if chosen === 'castles'}<CastlesLogo size={360} />{:else}<ClassicLogo size={360} />{/if}
     <h2>{game.name}</h2>
     <p class="tagline">{game.tagline}</p>
     <ol class="how">

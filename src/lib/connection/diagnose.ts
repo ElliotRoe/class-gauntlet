@@ -34,6 +34,8 @@ export type Verdict = {
   advice: string;
 };
 
+const noDevices = ' Or turn off Use student devices and play from the board.';
+
 export function judge(f: Findings): Verdict {
   if (!f.online)
     return {
@@ -48,20 +50,20 @@ export function judge(f: Findings): Verdict {
         level: 'bad',
         code: 'LIVE-BLOCKED',
         headline: 'The matchmaking server answers, but the network stops the live connection a game needs.',
-        advice: 'Ask your school’s IT team to allow WebSocket (wss) connections to peer.classgauntlet.com on port 443.',
+        advice: 'Ask your school’s IT team to allow WebSocket (wss) connections to peer.classgauntlet.com on port 443.' + noDevices,
       };
     if (f.servers.some((s) => s.answer === 'filtered'))
       return {
         level: 'bad',
         code: 'FILTERED',
         headline: 'A web filter is answering in place of the matchmaking server.',
-        advice: 'Ask your school’s IT team to allow peer.classgauntlet.com, including WebSocket (wss) connections on port 443.',
+        advice: 'Ask your school’s IT team to allow peer.classgauntlet.com, including WebSocket (wss) connections on port 443.' + noDevices,
       };
     return {
       level: 'bad',
       code: 'SERVER-BLOCKED',
       headline: 'This network can’t reach the matchmaking server, so students can’t join.',
-      advice: 'Ask your school’s IT team to allow peer.classgauntlet.com, including WebSocket (wss) connections on port 443.',
+      advice: 'Ask your school’s IT team to allow peer.classgauntlet.com, including WebSocket (wss) connections on port 443.' + noDevices,
     };
   }
   if (typeof f.relayLogins === 'string' || f.relayLogins === 0)

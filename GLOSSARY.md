@@ -18,6 +18,13 @@ _Avoid_: Big Screen, projector mode, smartboard mode, teacher mode, offline mode
 The rules a Session is played by. The teacher picks it first, then sets the Session up for it.
 _Avoid_: Game type, variant
 
+**Team**:
+A named group of students who play as one, in Peril! or Castles.
+_Avoid_: Group, house
+
+**Team Vote**:
+How a Team answers on Student Devices: every member votes for a choice, and the choice with the most votes is the Team's answer.
+
 **Question Bank**:
 A named collection of questions a teacher keeps in their library; the same thing Question Commons reads from a file.
 _Avoid_: Question set, deck, quiz
@@ -118,13 +125,33 @@ _Avoid_: Daily Double
 **Solo**:
 Peril! played with each student scoring for themselves.
 
-**Team**:
-A named group of students who score together in Peril!.
-_Avoid_: Group, house
-
-**Team Vote**:
-How a Team answers: every member votes for a choice, and the choice with the most votes is the Team's answer.
-
 **Wager**:
 Points a student or Team stakes on a Treasure Trove before seeing its question.
 _Avoid_: Bet
+
+### Castles
+
+**Castles**:
+The Game Mode where Teams each guard a Castle and earn attacks on the others by answering questions in turn.
+
+**Castle**:
+A Team's stronghold in Castles, built in the lobby from a left tower, a keep and a right tower the Team mixes and matches, and which the other Teams try to destroy. The keep's colour is the Team's colour.
+
+**Brick**:
+What a Castle is built of. A right answer knocks two Bricks out of another Castle, and a Steal or a Rogue's right answer knocks out one; a Castle with none left is destroyed.
+_Avoid_: Hit, half hit, cannon, arrow, health, lives
+
+**Steal**:
+The next Team's one chance to answer a question the Team before it missed, for a smaller attack.
+
+**Shield**:
+What a Team can raise instead of attacking: it stays up until it blocks the next attack on its Castle. A Team has at most one.
+_Avoid_: Defend, block
+
+**Rogues**:
+A Team whose Castle has been destroyed. Rogues keep answering, knocking out one Brick at a time, and never rebuild; unlike the Comeback Crew, there is no way back.
+_Avoid_: Mercenaries, the eliminated
+
+**Stampede**:
+A charge of horses a Team earns with three right answers in a row (its own turns and Steals) and saves until it chooses to spend one of its attacks on it: the horses knock four Bricks out of one Castle. A Team holds one at a time; a Shield still blocks it; Rogues can't Stampede, and a Team loses a saved Stampede when its Castle falls.
+_Avoid_: Combo, power-up, superpower

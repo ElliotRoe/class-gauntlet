@@ -5,13 +5,17 @@
   import Avatar from '#lib/components/Avatar.svelte';
   import Gauntlet from '#lib/components/Gauntlet.svelte';
   import LifelineIcon from '#lib/components/LifelineIcon.svelte';
+  import CastlesPhone from '#lib/components/CastlesPhone.svelte';
   import ClassicPhone from '#lib/components/ClassicPhone.svelte';
   import PerilPhone from '#lib/components/PerilPhone.svelte';
   import Shape from '#lib/components/Shape.svelte';
+  import Sprite from '#lib/art/Sprite.svelte';
+  import { Dices } from '@lucide/svelte';
   import { NICKNAME_MAX } from '#lib/game/engine.ts';
+  import { studentName } from '#lib/game/peril/names.ts';
   import type { Help } from '#lib/game/types.ts';
   import { cleanRoomCode, spacedCode } from '#lib/protocol.ts';
-  import { student } from '#lib/student.svelte.ts';
+  import { CANT_REACH_GAME, online, student } from '#lib/student.svelte.ts';
   import { endHeadline, helpBlurb, helpName } from '#lib/words.ts';
 
   const pinFromLink = cleanRoomCode(page.url.searchParams.get('code') ?? '');
@@ -85,10 +89,10 @@
   });
 </script>
 
-<svelte:head><title>{view || student.perilView || student.classicView ? `${student.nickname} · Class Gauntlet` : 'Join a game · Class Gauntlet'}</title></svelte:head>
+<svelte:head><title>{view || student.perilView || student.classicView || student.castlesView ? `${student.nickname} · Class Gauntlet` : 'Join a game · Class Gauntlet'}</title></svelte:head>
 
 <main class="phone {mood}" style="--chosen: {tincture(iAmOne ? q?.oneAnswer : me?.myAnswer)}">
-  {#if ((!view || !me) && !student.perilView?.me && !student.classicView?.me) || student.status === 'idle' || student.status === 'denied' || student.status === 'connecting' || student.status === 'removed'}
+  {#if ((!view || !me) && !student.perilView?.me && !student.classicView?.me && !student.castlesView?.me) || student.status === 'idle' || student.status === 'denied' || student.status === 'connecting' || student.status === 'removed'}
     <section class="join">
       <div class="art"><Gauntlet size={120} /></div>
       <h1>Class Gauntlet</h1>
@@ -111,14 +115,19 @@
       {:else}
         <form onsubmit={submitName}>
           <button type="button" class="pin-chip" onclick={() => { step = 'pin'; student.leaveQuietly(); }}>PIN {spacedCode(code)} ✎</button>
-          <input
-            class="big-input"
-            bind:value={nickname}
-            maxlength={NICKNAME_MAX}
-            autocomplete="nickname"
-            placeholder="Your name"
-            aria-label="Your name"
-          />
+          <div class="name-row">
+            <input
+              class="big-input"
+              bind:value={nickname}
+              maxlength={NICKNAME_MAX}
+              autocomplete="nickname"
+              placeholder="Your name"
+              aria-label="Your name"
+            />
+            <button type="button" class="dice" title="Pick a random name" aria-label="Pick a random name" onclick={() => (nickname = studentName([nickname]))}
+              ><Dices size={28} aria-hidden="true" /></button
+            >
+          </div>
           <button class="go" disabled={!nickname.trim() || student.status === 'connecting'}>
             {student.status === 'connecting' ? 'Joining…' : 'Join'}
           </button>
@@ -126,7 +135,9 @@
       {/if}
       {#if student.status === 'connecting'}
         <p class="sub" role="status">
-          Finding the game…{#if student.slow}<br />Still trying. Double-check the PIN on the board.{/if}
+          Finding the game…{#if student.slow && student.problem !== CANT_REACH_GAME}<br />Still trying. {online()
+              ? CANT_REACH_GAME
+              : 'This device isn’t connected to the internet.'}{/if}
         </p>
       {/if}
       {#if student.problem}<p class="problem" role="alert">{student.problem}</p>{/if}
@@ -139,6 +150,19 @@
     {#if student.status === 'reconnecting'}<p class="banner">Reconnecting… your answers are safe.</p>{/if}
     <ClassicPhone view={student.classicView} {seconds} />
     {#if student.classicView.phase === 'LOBBY' || student.classicView.phase === 'ENDED'}
+      <footer class="leave">
+        {#if confirmLeave}
+          <button class="link" onclick={() => student.leave()}>Yes, leave</button>
+          <button class="link" onclick={() => (confirmLeave = false)}>Stay</button>
+        {:else}
+          <button class="link" onclick={() => (confirmLeave = true)}>Leave game</button>
+        {/if}
+      </footer>
+    {/if}
+  {:else if student.castlesView?.me}
+    {#if student.status === 'reconnecting'}<p class="banner">Reconnecting… your team is safe.</p>{/if}
+    <CastlesPhone view={student.castlesView} {seconds} />
+    {#if student.castlesView.phase === 'LOBBY' || student.castlesView.phase === 'ENDED'}
       <footer class="leave">
         {#if confirmLeave}
           <button class="link" onclick={() => student.leave()}>Yes, leave</button>
@@ -171,7 +195,7 @@
       {#if phase === 'PHASE_A' && seconds !== null && !iAmOne}<span class="secs">{seconds}</span>{/if}
       <span class="pts">{me.points}</span>
       {#if canPower}
-        <button class="power" onclick={() => (powerOpen = true)} aria-label="Lifelines">⚡</button>
+        <button class="power" onclick={() => (powerOpen = true)} aria-label="Lifelines"><Sprite name="bolt" scale={2} /></button>
       {/if}
     </header>
     {#if student.status === 'reconnecting'}<p class="banner">Reconnecting… your points are safe.</p>{/if}
@@ -188,7 +212,7 @@
           {#if iAmOne}
             <Gauntlet size={130} />
             <h1>The spotlight is on you!</h1>
-            <p>The class answers first. Then it’s your turn, with lifelines behind ⚡.</p>
+            <p>The class answers first. Then it’s your turn, with lifelines behind <Sprite name="bolt" scale={2} class="inline-sprite" />.</p>
           {:else}
             <Avatar name={one} size={84} />
             <h1>{one} takes up the gauntlet</h1>
@@ -273,7 +297,7 @@
           {/if}
           {#if me.demoted}<p class="crew-note">You fall to the Comeback Crew.</p>{/if}
           {#if q.reveal.rescueEarned && !view.game?.result}
-            <p class="reward">💥 <b>Boom! The class has earned a reward:</b> {view.game?.crowdCount ? 'a vote to bring someone back.' : 'a Rescue, saved for later.'}</p>
+            <p class="reward"><Sprite name="burst" scale={2} class="inline-sprite" /> <b>Boom! The class has earned a reward:</b> {view.game?.crowdCount ? 'a vote to bring someone back.' : 'a Rescue, saved for later.'}</p>
           {/if}
           {#if view.game?.result}
             <p class="over">{endHeadline(view.game.result.reason, one, view.game.result.bankedByOne)}</p>
@@ -347,7 +371,7 @@
         <p>Which answer should the class tell you about?</p>
         <div class="poll-pick">
           {#each q.choices as _, i (i)}
-            <button style="background: {tincture(i)}" onclick={() => useHelp('poll', i)} aria-label="Poll answer {letter(i)}"><Shape index={i} size={30} /></button>
+            <button style="background: {tincture(i)}" onclick={() => useHelp('poll', i)} aria-label="Poll answer {letter(i)}"><Shape index={i} size={32} /></button>
           {/each}
         </div>
         <button class="link" onclick={() => (polling = false)}>Back</button>
@@ -418,6 +442,28 @@
     font-weight: 800;
     font-size: 1.4rem;
     text-align: center;
+  }
+  .name-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .name-row .big-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .dice {
+    flex: none;
+    width: 3.6rem;
+    border: none;
+    border-radius: 10px;
+    background: rgb(255 250 243 / 0.12);
+    color: inherit;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .dice:active {
+    transform: translateY(2px);
   }
   .big-input.pin {
     font-family: var(--display);
@@ -532,7 +578,8 @@
     border-radius: 50%;
     border: none;
     background: var(--amber-strong);
-    font-size: 1.3rem;
+    display: grid;
+    place-items: center;
     box-shadow: 0 0 0 0 rgb(240 210 124 / 0.6);
     animation: glow 1.6s infinite;
   }
@@ -602,6 +649,10 @@
     padding: 0.6rem 0.9rem;
     border-radius: 10px;
     font-weight: 700;
+  }
+  :global(.inline-sprite) {
+    display: inline-block !important;
+    vertical-align: -0.3em;
   }
   .reward {
     padding: 0.6rem 0.9rem;

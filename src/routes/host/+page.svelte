@@ -6,15 +6,22 @@
   import Arena from '#lib/host/Arena.svelte';
   import ClassicArena from '#lib/host/ClassicArena.svelte';
   import ClassicLobby from '#lib/host/ClassicLobby.svelte';
+  import ClassicSettingsDialog from '#lib/host/ClassicSettingsDialog.svelte';
+  import CastlesArena from '#lib/host/CastlesArena.svelte';
+  import CastlesLobby from '#lib/host/CastlesLobby.svelte';
+  import CastlesSettingsDialog from '#lib/host/CastlesSettingsDialog.svelte';
   import Lobby from '#lib/host/Lobby.svelte';
   import PerilArena from '#lib/host/PerilArena.svelte';
   import PerilLobby from '#lib/host/PerilLobby.svelte';
   import { goto } from '$app/navigation';
   import FullscreenButton from '#lib/host/FullscreenButton.svelte';
+  import GameMusic from '#lib/host/GameMusic.svelte';
   import SettingsDialog from '#lib/host/SettingsDialog.svelte';
   import { spacedCode } from '#lib/protocol.ts';
 
   let settings = $state<SettingsDialog>();
+  let classicSettings = $state<ClassicSettingsDialog>();
+  let castlesSettings = $state<CastlesSettingsDialog>();
   onDestroy(() => host.close());
   // Nothing hosted: choose a game first.
   $effect(() => {
@@ -23,12 +30,12 @@
 
   // Closing this tab ends the game for everyone, so ask first.
   function beforeUnload(event: BeforeUnloadEvent) {
-    const session = host.session ?? host.peril ?? host.classic;
+    const session = host.session ?? host.peril ?? host.classic ?? host.castles;
     const underway = session?.noDevices ? session.phase !== 'LOBBY' : !!session?.players.length;
     if (session && session.phase !== 'ENDED' && underway) event.preventDefault();
   }
   const title = $derived(
-    !host.active ? 'Host a game' : host.noDevices ? 'No student devices' : `PIN ${spacedCode((host.session ?? host.peril ?? host.classic)!.code)}`,
+    !host.active ? 'Host a game' : host.noDevices ? 'No student devices' : `PIN ${spacedCode((host.session ?? host.peril ?? host.classic ?? host.castles)!.code)}`,
   );
 </script>
 
@@ -40,11 +47,21 @@
 {#if host.classic}
   <div class="hall">
     {#if host.classic.phase === 'LOBBY'}
-      <ClassicLobby />
+      <ClassicLobby onsettings={() => classicSettings?.open()} />
     {:else if host.classicView}
-      <ClassicArena />
+      <ClassicArena onsettings={() => classicSettings?.open()} />
     {/if}
   </div>
+  <ClassicSettingsDialog bind:this={classicSettings} />
+{:else if host.castles}
+  <div class="hall">
+    {#if host.castles.phase === 'LOBBY'}
+      <CastlesLobby onsettings={() => castlesSettings?.open()} />
+    {:else if host.castlesView}
+      <CastlesArena onsettings={() => castlesSettings?.open()} />
+    {/if}
+  </div>
+  <CastlesSettingsDialog bind:this={castlesSettings} />
 {:else if host.peril}
   <div class="hall">
     {#if host.peril.phase === 'LOBBY'}
@@ -63,7 +80,7 @@
   </div>
   <SettingsDialog bind:this={settings} />
 {/if}
-{#if host.active}<FullscreenButton />{/if}
+{#if host.active}<FullscreenButton /><GameMusic />{/if}
 
 <style>
   /* A torch-lit hall: dark stone with warm light from above. */

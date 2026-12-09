@@ -96,7 +96,7 @@
     editing = { question: { id: randomId(), prompt: '', choices: ['', '', ''], correct: 0, ...(topic ? { topics: [topic] } : {}) }, isNew: true };
   }
 
-  function saveQuestion(question: Question) {
+  function saveQuestion(question: Question, another = false) {
     if (!bank) return;
     const questions = snapshot().questions;
     const at = questions.findIndex((q) => q.id === question.id);
@@ -105,6 +105,7 @@
     change({ questions });
     say(editing?.isNew ? 'Question added.' : 'Question saved.');
     editing = null;
+    if (another) newQuestion();
   }
 
   function deleteQuestion(questionId: string) {

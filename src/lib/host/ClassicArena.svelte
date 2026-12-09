@@ -8,15 +8,19 @@
   import Rich from '../rich/Rich.svelte';
   import AnswerBlock from '../components/AnswerBlock.svelte';
   import TimerRing from '../components/TimerRing.svelte';
+  import MoreTime from './MoreTime.svelte';
+  import MusicButton from './MusicButton.svelte';
   import { host } from '../host.svelte';
   import { hostKey } from './keys';
   import { spacedCode } from '../protocol';
   import { plural } from '../words';
 
+  let { onsettings }: { onsettings: () => void } = $props();
   const v = $derived(host.classicView!);
   const s = $derived(host.classic!);
   const q = $derived(v.question);
   let showStudents = $state(false);
+  let menuOpen = $state(false);
   const pct = (n: number, of: number) => (of ? Math.round((100 * n) / of) : 0);
   // With no student devices nothing moves when time's up, so watch the clock here.
   let now = $state(Date.now());
@@ -24,6 +28,8 @@
     const timer = setInterval(() => (now = Date.now()), 250);
     return () => clearInterval(timer);
   });
+  // This question's own time: a new timer only starts with the next question.
+  const questionMs = $derived(s.deadline !== null && s.openedAt !== null ? s.deadline - s.openedAt : s.settings.timerSeconds * 1000);
   const timeUp = $derived(v.phase === 'QUESTION' && s.deadline !== null && now >= s.deadline);
 
   function onkeydown(event: KeyboardEvent) {
@@ -40,7 +46,20 @@
   <header class="top">
     {#if v.noDevices}<span class="pin">No student devices</span>{:else}<span class="pin">PIN <strong>{spacedCode(v.code)}</strong></span>{/if}
     <span class="where">{q ? `Question ${q.number} of ${q.total}` : v.title}</span>
-    {#if v.phase !== 'ENDED'}<button class="quiet" onclick={() => host.finish()}>End game</button>{/if}
+    <div class="tools">
+    <MusicButton />
+    <div class="menu-wrap">
+      <button class="tool" onclick={() => (menuOpen = !menuOpen)} aria-expanded={menuOpen} aria-label="Menu">⋯</button>
+      {#if menuOpen}
+        <div class="menu">
+          <button onclick={() => { menuOpen = false; onsettings(); }}>Settings</button>
+          {#if v.phase !== 'ENDED'}
+            <button class="danger" onclick={() => { menuOpen = false; host.finish(); }}>End the game</button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+    </div>
   </header>
   {#if host.notice}<p class="notice" role="alert">{host.notice}</p>{/if}
 
@@ -48,7 +67,10 @@
     <section class="question">
       <div class="head">
         <h1 class="prompt"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></h1>
-        {#if v.phase === 'QUESTION'}<TimerRing deadline={s.deadline} totalMs={s.settings.timerSeconds * 1000} size={110} />{/if}
+        {#if v.phase === 'QUESTION'}<div class="clock">
+            {#if s.deadline !== null}<TimerRing deadline={s.deadline} totalMs={questionMs} size={110} />{/if}
+            {#if s.deadline !== null && !v.noDevices}<MoreTime onextend={(seconds) => host.runClassic((e) => e.extendTime(seconds))} />{/if}
+          </div>{/if}
       </div>
       <div class="choices" class:four={q.choices.length === 4}>
         {#each q.choices as text, i (i)}
@@ -68,7 +90,7 @@
           <button class="go" onclick={() => host.runClassic((e) => e.lock())}>Show the answer ▸</button>
         {:else if v.phase === 'QUESTION'}
           <p class="status"><strong>{q.answered}</strong> of {q.answering} answered</p>
-          <button class="quiet" onclick={() => host.runClassic((e) => e.lock())}>Show the answer now</button>
+          <button class={s.deadline === null ? 'go' : 'quiet'} onclick={() => host.runClassic((e) => e.lock())}>Show the answer now</button>
         {:else if v.noDevices}
           <p class="status">{#if q.explanation}<Rich rich={q.rich?.explanation} text={q.explanation} />{/if}</p>
           <button class="go" onclick={() => host.runClassic((e) => e.next())}>{q.number < q.total ? 'Next question ▸' : 'Finish ▸'}</button>
@@ -109,7 +131,11 @@
         <button class="quiet" onclick={() => (showStudents = !showStudents)} aria-expanded={showStudents}>
           {showStudents ? 'Hide' : 'Show'} each student’s results
         </button>
-        {#if v.phase === 'REPORT'}<button class="go" onclick={() => host.finish()}>Finish and save to History</button>{/if}
+        {#if v.phase === 'REPORT'}
+          <button class="go" onclick={() => host.finish()}>Finish and save to History</button>
+        {:else}
+          <a class="go" href="/games" onclick={() => host.close()}>Back to games</a>
+        {/if}
       </div>
       {#if showStudents}
         <table class="students">
@@ -152,6 +178,52 @@
     font-family: var(--serif);
     font-style: italic;
     color: rgb(255 250 243 / 0.75);
+  }
+  .tool {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 10px;
+    border: 1px solid rgb(255 250 243 / 0.25);
+    background: rgb(255 250 243 / 0.08);
+    color: inherit;
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .menu-wrap {
+    position: relative;
+  }
+  .menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.4rem);
+    z-index: 10;
+    display: grid;
+    min-width: 12rem;
+    padding: 0.35rem;
+    background: var(--paper);
+    border-radius: 10px;
+    box-shadow: var(--shadow-dialog);
+  }
+  .menu button {
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .menu button:hover {
+    background: var(--paper-low);
+  }
+  .menu .danger {
+    color: var(--bad);
   }
   .quiet {
     font: inherit;
@@ -224,7 +296,7 @@
     text-align: center;
     font-size: 1.3rem;
   }
-  .done a.go {
+  a.go {
     text-decoration: none;
   }
   .report {
@@ -307,5 +379,10 @@
     .meter {
       display: none;
     }
+  }
+  .clock {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
   }
 </style>

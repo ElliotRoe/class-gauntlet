@@ -10,10 +10,16 @@
   import Avatar from '../components/Avatar.svelte';
   import AnswerBlock from '../components/AnswerBlock.svelte';
   import ChampionSteps from '../components/art/ChampionSteps.svelte';
+  import PixelLight from '../components/art/PixelLight.svelte';
+  import Sprite from '../art/Sprite.svelte';
   import Crowd, { type CrowdMember } from '../components/Crowd.svelte';
   import LifelineIcon from '../components/LifelineIcon.svelte';
+  import PixelConfetti from '../components/PixelConfetti.svelte';
+  import PixelPodium from '../components/PixelPodium.svelte';
   import SpotlightSweep from '../components/SpotlightSweep.svelte';
   import TimerRing from '../components/TimerRing.svelte';
+  import MoreTime from './MoreTime.svelte';
+  import MusicButton from './MusicButton.svelte';
   import { CLASS_ID } from '../game/engine';
   import { host } from '../host.svelte';
   import { choiceOf, hostKey } from './keys';
@@ -30,6 +36,8 @@
   const one = $derived(game?.one.nickname ?? 'The champion');
   const oneId = $derived(game?.one.id ?? '');
   const deadline = $derived(q?.remainingMs != null ? Date.now() + q.remainingMs : null);
+  /** With No time limit there's no clock to show, unless a question opened before it was turned on. */
+  const timed = $derived(!s.settings.noTimeLimit || deadline !== null);
   const rescueDeadline = $derived(view.rescue?.remainingMs != null ? Date.now() + view.rescue.remainingMs : null);
   const spotlightPicks = $derived(s.settings.championPick === 'spotlight');
   const name = (id: string) => view.roster.find((p) => p.id === id)?.nickname ?? 'Someone';
@@ -37,6 +45,21 @@
   const classPoints = $derived(view.roster.find((p) => p.id === CLASS_ID)?.points ?? 0);
 
   const spotOnOne = $derived(['PHASE_B', 'ONE_LOCKED', 'REVEAL'].includes(phase));
+  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The champion's beam comes up and goes down in dither steps (no opacity fade on pixel art).
+  let beamLevel = $state(0);
+  $effect(() => {
+    const target = spotOnOne ? 1 : 0;
+    if (reduced) {
+      beamLevel = target;
+      return;
+    }
+    const timer = setInterval(() => {
+      beamLevel = target > beamLevel ? Math.min(target, beamLevel + 0.25) : Math.max(target, beamLevel - 0.25);
+      if (beamLevel === target) clearInterval(timer);
+    }, 90);
+    return () => clearInterval(timer);
+  });
   const crowdLit = $derived(['PHASE_A', 'PHASE_A_LOCKED', 'REVEAL'].includes(phase));
   const crowd = $derived<CrowdMember[]>(
     view.roster
@@ -73,18 +96,9 @@
     const key = `${view.code}:${game.ordinal}`;
     if (celebrated === key) return;
     celebrated = key;
-    void import('canvas-confetti').then(({ default: confetti }) => {
-      const shared = {
-        particleCount: result.reason === 'mob_emptied' ? 90 : 60,
-        spread: 75,
-        ticks: 200,
-        colors: ['#b23f2c', '#f0d27c', '#2f5d8f', '#fffaf3', '#3c7150'],
-        disableForReducedMotion: true,
-      };
-      confetti({ ...shared, angle: 60, origin: { x: 0, y: 0.8 } });
-      confetti({ ...shared, angle: 120, origin: { x: 1, y: 0.8 } });
-    });
+    confetti?.burst({ count: result.reason === 'mob_emptied' ? 90 : 60 });
   });
+  let confetti = $state<PixelConfetti>();
 
   const next = $derived.by(() => {
     if (phase === 'BETWEEN') return landed ? { label: 'Begin', run: () => host.run((e) => e.openQuestion()) } : null;
@@ -167,6 +181,7 @@
           {view.paused ? '▶' : '❚❚'}
         </button>
       {/if}
+      <MusicButton />
       <div class="menu-wrap">
         <button class="tool" onclick={() => (menuOpen = !menuOpen)} aria-expanded={menuOpen} aria-label="Menu">⋯</button>
         {#if menuOpen}
@@ -207,16 +222,7 @@
       {/if}
       <h1 class="big-title">{phase === 'ENDED' ? 'Champions of the realm' : 'Scoreboard'}</h1>
       {#if phase === 'ENDED'}
-        <div class="podium">
-          {#each view.standings.slice(0, 3) as row, i (row.playerId)}
-            <div class="step s{i + 1}">
-              <Avatar name={row.nickname} size={i === 0 ? 96 : 72} />
-              <strong>{row.nickname}</strong>
-              <span>{row.points}</span>
-              <div class="plinth">{i + 1}</div>
-            </div>
-          {/each}
-        </div>
+        <PixelPodium places={view.standings.slice(0, 3).map((row) => ({ id: row.playerId, name: row.nickname, points: row.points }))} />
       {/if}
       <ol class="scores">
         {#each view.standings.slice(phase === 'ENDED' ? 3 : 0, phase === 'ENDED' ? 7 : 6) as row (row.playerId)}
@@ -251,9 +257,11 @@
   {:else if game}
     <section class="versus">
       <div class="champion" class:lit={spotOnOne}>
-        <div class="beam" aria-hidden="true"></div>
         <div class="who">
-          <Avatar name={one} size={120} />
+          <span class="hero">
+            <span class="beam" aria-hidden="true"><PixelLight mode="beam" x={110} y={124} radius={62} level={beamLevel} /></span>
+            <Avatar name={one} size={120} />
+          </span>
           <div>
             <span class="label">Champion</span>
             <strong class="name">{one}</strong>
@@ -261,10 +269,10 @@
             <div class="purse">
               <span title="{plural(game.strikes, 'chance')} left">
                 {#each Array.from({ length: Math.max(game.baseStrikes, game.strikes) }, (_, i) => i) as i (i)}
-                  <b class="shield" class:lost={i >= game.strikes} aria-hidden="true"></b>
+                  <Sprite name="chance-shield" scale={2} frame={i >= game.strikes ? 1 : 0} />
                 {/each}
               </span>
-              <span title="Prize Pot"><b class="coin" aria-hidden="true"></b> {game.bank}</span>
+              <span title="Prize Pot">{#key game.bank}<Sprite name="coin" scale={2} tag="spin" class="coin" />{/key} {game.bank}</span>
             </div>
             <div class="lifelines" aria-label="Lifelines">
               {#each ['poll', 'ask', 'trust'] as const as h (h)}
@@ -284,7 +292,12 @@
         </div>
       </div>
 
-      <div class="vs" aria-hidden="true"><span>VS</span></div>
+      <div class="vs" aria-hidden="true">
+        <span>
+          {#if reduced}<Sprite name="vs-badge" scale={3} />{:else}<Sprite name="vs-badge" scale={3} tag="glint" loop />{/if}
+          <b>VS</b>
+        </span>
+      </div>
 
       {#if noDevices}
         <div class="horde the-class" class:lit={crowdLit}>
@@ -304,13 +317,13 @@
               {@const streak = game.classStreak}
               <span class="streak" title="Class Streak: {streak.length} right in a row earns a Rescue">
                 {#each Array.from({ length: streak.length }, (_, i) => i) as i (i)}
-                  <b class="pip" class:on={i < streak.count % streak.length} aria-hidden="true"></b>
+                  <Sprite name="streak-gem" scale={2} frame={i < streak.count % streak.length ? 1 : 0} />
                 {/each}
                 {#if streak.saved}<span class="saved">+{streak.saved} Rescue saved</span>{/if}
               </span>
             {/if}
           </div>
-          <Crowd people={crowd} size={crowdSize} names={crowd.length <= 24} />
+          <Crowd people={crowd} size={crowdSize} names={crowd.length <= 24} onremove={(id) => host.kick(id)} />
         </div>
       {/if}
     </section>
@@ -320,7 +333,7 @@
         {@const rescue = view.rescue}
         <div class="rescue">
           {#if rescue.settled}
-            <div class="boom" aria-hidden="true">🛟</div>
+            <div class="boom" aria-hidden="true"><Sprite name="life-ring" scale={6} /></div>
             {#if rescue.rescued}
               <h1>{rescue.rescued.nickname} is back in the class!</h1>
               <p>The class voted them out of the Comeback Crew.</p>
@@ -352,7 +365,7 @@
         </div>
       {:else if phase === 'PHASE_A' && q?.peeking}
         <div class="callout">
-          <div class="eyes" aria-hidden="true">👀</div>
+          <div class="eyes" aria-hidden="true"><Sprite name="eyes" scale={6} tag="look" loop /></div>
           <div>
             <h1>{one}, close your eyes or turn around…</h1>
             <p>No peeking! The class sees the question first.</p>
@@ -360,13 +373,13 @@
         </div>
       {:else if phase === 'PHASE_A_LOCKED' && noDevices}
         <div class="callout">
-          <div class="eyes" aria-hidden="true">👀</div>
+          <div class="eyes" aria-hidden="true"><Sprite name="eyes" scale={6} tag="look" loop /></div>
           <div><h1>{one}, you can look now!</h1><p>The class has voted. Your turn.</p></div>
         </div>
       {:else if phase === 'PHASE_A' && noDevices && q?.choices}
         <div class="class-head">
           <h2 class="question"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></h2>
-          <TimerRing {deadline} totalMs={s.settings.timerSeconds * 1000} paused={view.paused} size={110} />
+          {#if timed}<TimerRing {deadline} totalMs={s.settings.timerSeconds * 1000} paused={view.paused} size={110} />{/if}
         </div>
         <div class="blocks" class:three={q.choices.length === 3}>
           {#each q.choices as text, i (i)}
@@ -376,7 +389,14 @@
         <p class="hint">Class, hands up for your answer! Then tap the answer most of the class chose.</p>
       {:else if phase === 'PHASE_A' && q}
         <div class="callout">
-          <TimerRing {deadline} totalMs={s.settings.timerSeconds * 1000} paused={view.paused} size={150} />
+          {#if timed}
+            <div class="clock">
+              <TimerRing {deadline} totalMs={s.settings.timerSeconds * 1000} paused={view.paused} size={150} />
+              <MoreTime onextend={(seconds) => host.run((e) => e.extendTime(seconds))} />
+            </div>
+          {:else}
+            <button class="btn-primary big" onclick={() => host.run((e) => e.lock())}>Lock the answers</button>
+          {/if}
           <div>
             <h1>Class, answer on your device!</h1>
             <p>{one}, eyes up here. Your turn is next. <span class="tally"><strong>{q.answered}</strong> of {q.eligible} answered</span></p>
@@ -446,7 +466,7 @@
           </p>
           {#if q.reveal.rescueEarned && !game.result}
             <p class="reward" role="status">
-              <span class="burst" aria-hidden="true">💥</span>
+              <span class="burst" aria-hidden="true"><Sprite name="burst" scale={3} tag="pulse" loop /></span>
               <span>
                 <b>Boom! The class has earned a reward.</b>
                 {game.crowdCount
@@ -495,6 +515,7 @@
   {/if}
 
   {#if host.notice}<p class="toast" role="alert">{host.notice}</p>{/if}
+  <PixelConfetti bind:this={confetti} />
 </div>
 
 <style>
@@ -647,25 +668,27 @@
   .champion.lit {
     opacity: 1;
   }
+  /* The beam: a dithered pixel cone from above onto the champion (PixelLight), behind the avatar. */
+  .hero {
+    position: relative;
+    display: grid;
+  }
+  .hero > :global(:not(.beam)) {
+    position: relative;
+  }
   .beam {
     position: absolute;
-    inset: -2rem -1rem -1rem;
-    background: radial-gradient(ellipse 60% 70% at 30% 45%, rgb(255 236 180 / 0.28), transparent 70%);
-    opacity: 0;
-    transition: opacity 0.6s;
+    left: -50px;
+    top: -64px;
+    width: 220px;
+    height: 220px;
     pointer-events: none;
-  }
-  .lit .beam {
-    opacity: 1;
   }
   .champion .who {
     position: relative;
     display: flex;
     align-items: center;
     gap: 1rem;
-  }
-  .lit .who > :global(svg) {
-    filter: drop-shadow(0 0 18px rgb(255 220 150 / 0.7));
   }
   .champion .name {
     display: block;
@@ -699,21 +722,9 @@
     align-items: center;
     gap: 0.3rem;
   }
-  .coin {
-    width: 1.1rem;
-    height: 1.1rem;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #fbe7a3, #d9a93a 60%, #a87d17);
-    box-shadow: 0 0 0 2px rgb(0 0 0 / 0.2);
-  }
-  .shield {
-    width: 1.1rem;
-    height: 1.3rem;
-    background: var(--gules);
-    clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
-  }
-  .shield.lost {
-    background: rgb(255 250 243 / 0.2);
+  .purse :global(.coin) {
+    display: inline-block;
+    vertical-align: middle;
   }
   .lifelines {
     display: flex;
@@ -741,17 +752,20 @@
     outline: 3px solid var(--paper);
     animation: pulse 0.8s infinite;
   }
+  /* The VS badge: a pixel gold shield with the real "VS" text on it. */
   .vs span {
     display: grid;
     place-items: center;
-    width: 4.2rem;
-    height: 4.8rem;
+  }
+  .vs span > :global(*) {
+    grid-area: 1 / 1;
+  }
+  .vs b {
     font-family: var(--display);
+    font-weight: 400;
     font-size: 2.2rem;
     color: var(--night);
-    background: var(--or);
-    clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
-    padding-bottom: 0.8rem;
+    padding-bottom: 0.9rem;
   }
   .horde {
     min-width: 0;
@@ -777,20 +791,11 @@
   .crew-count {
     opacity: 0.6;
   }
-  /* The Class Streak: a pip for each right answer toward the next Rescue. */
+  /* The Class Streak: a pixel gem for each right answer toward the next Rescue. */
   .streak {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-  }
-  .pip {
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: 50%;
-    border: 1.5px solid rgb(240 210 124 / 0.7);
-  }
-  .pip.on {
-    background: #f0d27c;
   }
   .saved {
     margin-left: 0.35rem;
@@ -813,8 +818,7 @@
     font-size: 1.4rem;
   }
   .burst {
-    font-size: 2.6rem;
-    line-height: 1;
+    flex: none;
   }
   .rescue {
     display: grid;
@@ -832,9 +836,8 @@
     color: rgb(255 250 243 / 0.75);
   }
   .boom {
-    font-size: clamp(4rem, 9vw, 6rem);
-    line-height: 1;
-    animation: pop 500ms ease-out both;
+    display: grid;
+    place-items: center;
   }
   .rescue-head {
     display: flex;
@@ -893,8 +896,7 @@
     gap: 2rem;
   }
   .eyes {
-    font-size: clamp(4rem, 9vw, 7rem);
-    line-height: 1;
+    flex: none;
   }
   .class-head {
     display: flex;
@@ -956,8 +958,8 @@
     grid-template-columns: 1fr 1fr;
     gap: 0.75rem;
   }
-  .blocks.three > :global(:last-child) {
-    grid-column: 1 / -1;
+  .blocks.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .blocks.polling :global(.block) {
     outline: 3px dashed var(--paper);
@@ -1117,58 +1119,6 @@
     background: var(--paper);
     color: var(--ink);
   }
-  .podium {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 12rem));
-    align-items: end;
-    gap: 1rem;
-  }
-  .step {
-    display: grid;
-    justify-items: center;
-    gap: 0.25rem;
-    text-align: center;
-    animation: rise 0.6s both;
-  }
-  .step strong {
-    font-family: var(--display);
-    font-weight: 400;
-    font-size: 1.8rem;
-  }
-  .plinth {
-    width: 100%;
-    display: grid;
-    place-items: center;
-    font-family: var(--display);
-    font-size: 2.6rem;
-    color: var(--paper);
-    background: var(--accent);
-    border-radius: 10px 10px 0 0;
-    box-shadow: inset 0 -6px 0 rgb(0 0 0 / 0.15);
-  }
-  .s1 {
-    order: 2;
-  }
-  .s1 .plinth {
-    height: 9rem;
-    background: var(--or);
-  }
-  .s2 {
-    order: 1;
-    animation-delay: 0.2s;
-  }
-  .s2 .plinth {
-    height: 6.5rem;
-    background: #8f949c;
-  }
-  .s3 {
-    order: 3;
-    animation-delay: 0.35s;
-  }
-  .s3 .plinth {
-    height: 4.5rem;
-    background: #a0623e;
-  }
   .again {
     margin-top: 0.5rem;
   }
@@ -1244,8 +1194,14 @@
       flex-direction: column;
       text-align: center;
     }
-    .blocks {
+    .blocks,
+    .blocks.three {
       grid-template-columns: 1fr;
     }
+  }
+  .clock {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
   }
 </style>

@@ -1,0 +1,2278 @@
+{
+ "gauntlet-16": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 15
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "gauntlet"
+ },
+ "gauntlet-32": {
+  "w": 32,
+  "h": 32,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 16,
+   "y": 31
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "gauntlet"
+ },
+ "gauntlet": {
+  "w": 48,
+  "h": 64,
+  "frames": [
+   200,
+   50,
+   50,
+   50,
+   50,
+   50,
+   50,
+   50,
+   200
+  ],
+  "tags": {
+   "glint": [
+    1,
+    8
+   ]
+  },
+  "pivot": {
+   "x": 24,
+   "y": 63
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "gauntlet"
+ },
+ "hero-shield": {
+  "w": 96,
+  "h": 108,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 48,
+   "y": 54
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "hero"
+ },
+ "scroll": {
+  "w": 24,
+  "h": 16,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 12,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "hero"
+ },
+ "sparkle": {
+  "w": 9,
+  "h": 9,
+  "frames": [
+   140,
+   110,
+   220,
+   110
+  ],
+  "tags": {
+   "twinkle": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 4,
+   "y": 4
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "hero"
+ },
+ "apple-icon": {
+  "w": 45,
+  "h": 45,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 22,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "icons"
+ },
+ "share-scene": {
+  "w": 300,
+  "h": 157,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 150,
+   "y": 78
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "icons"
+ },
+ "peril-chest-a": {
+  "w": 72,
+  "h": 45,
+  "frames": [
+   400,
+   130,
+   130,
+   130,
+   130,
+   130,
+   130
+  ],
+  "tags": {
+   "hover": [
+    1,
+    6
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "tile-options"
+ },
+ "peril-chest-b": {
+  "w": 72,
+  "h": 45,
+  "frames": [
+   400,
+   130,
+   130,
+   130,
+   130,
+   130,
+   130
+  ],
+  "tags": {
+   "hover": [
+    1,
+    6
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "tile-options"
+ },
+ "peril-chest-c": {
+  "w": 72,
+  "h": 45,
+  "frames": [
+   400,
+   130,
+   130,
+   130,
+   130,
+   130,
+   130
+  ],
+  "tags": {
+   "hover": [
+    1,
+    6
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "tile-options"
+ },
+ "champion-logo": {
+  "w": 72,
+  "h": 45,
+  "frames": [
+   400,
+   60,
+   60,
+   60,
+   60,
+   60,
+   60,
+   60,
+   60
+  ],
+  "tags": {
+   "hover": [
+    1,
+    8
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "tiles"
+ },
+ "classic-logo": {
+  "w": 72,
+  "h": 45,
+  "frames": [
+   400,
+   80,
+   80,
+   80,
+   80,
+   80,
+   80,
+   80
+  ],
+  "tags": {
+   "hover": [
+    1,
+    7
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "tiles"
+ },
+ "peril-logo": {
+  "w": 72,
+  "h": 45,
+  "frames": [
+   400,
+   130,
+   130,
+   130,
+   130,
+   130
+  ],
+  "tags": {
+   "hover": [
+    1,
+    5
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "brand",
+  "group": "tiles"
+ },
+ "coin-small": {
+  "w": 8,
+  "h": 8,
+  "frames": [
+   90,
+   90,
+   90,
+   90
+  ],
+  "tags": {
+   "spin": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 4,
+   "y": 4
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "confetti"
+ },
+ "bolt": {
+  "w": 12,
+  "h": 12,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 6,
+   "y": 6
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "burst": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   140,
+   140
+  ],
+  "tags": {
+   "pulse": [
+    0,
+    1
+   ]
+  },
+  "pivot": {
+   "x": 8,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "coin": {
+  "w": 12,
+  "h": 12,
+  "frames": [
+   420,
+   70,
+   70,
+   70,
+   70,
+   70
+  ],
+  "tags": {
+   "spin": [
+    0,
+    5
+   ]
+  },
+  "pivot": {
+   "x": 6,
+   "y": 6
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "eyes": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   700,
+   600,
+   700,
+   140
+  ],
+  "tags": {
+   "look": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 8,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "life-ring": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "lifeline-ask": {
+  "w": 12,
+  "h": 12,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 6,
+   "y": 6
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "lifeline-poll": {
+  "w": 12,
+  "h": 12,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 6,
+   "y": 6
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "lifeline-trust": {
+  "w": 12,
+  "h": 12,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 6,
+   "y": 6
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "swords": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "icons"
+ },
+ "plinth-1": {
+  "w": 30,
+  "h": 34,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 15,
+   "y": 33
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "podium"
+ },
+ "plinth-2": {
+  "w": 30,
+  "h": 26,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 15,
+   "y": 25
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "podium"
+ },
+ "plinth-3": {
+  "w": 30,
+  "h": 20,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 15,
+   "y": 19
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "podium"
+ },
+ "plinth-4": {
+  "w": 30,
+  "h": 15,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 15,
+   "y": 14
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "podium"
+ },
+ "plinth-5": {
+  "w": 30,
+  "h": 12,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 15,
+   "y": 11
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "podium"
+ },
+ "answer-chalice": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "symbols"
+ },
+ "answer-crown": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "symbols"
+ },
+ "answer-shield": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "symbols"
+ },
+ "answer-tower": {
+  "w": 16,
+  "h": 16,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 8
+  },
+  "teamed": false,
+  "mode": "shared",
+  "group": "symbols"
+ },
+ "step-look": {
+  "w": 40,
+  "h": 40,
+  "frames": [
+   1400,
+   500,
+   900
+  ],
+  "tags": {
+   "play": [
+    0,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 20,
+   "y": 20
+  },
+  "teamed": false,
+  "mode": "champion",
+  "group": "steps"
+ },
+ "step-pot": {
+  "w": 40,
+  "h": 40,
+  "frames": [
+   500,
+   250,
+   500,
+   1400
+  ],
+  "tags": {
+   "play": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 20,
+   "y": 20
+  },
+  "teamed": false,
+  "mode": "champion",
+  "group": "steps"
+ },
+ "step-tap": {
+  "w": 40,
+  "h": 40,
+  "frames": [
+   700,
+   120,
+   1300
+  ],
+  "tags": {
+   "play": [
+    0,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 20,
+   "y": 20
+  },
+  "teamed": false,
+  "mode": "champion",
+  "group": "steps"
+ },
+ "step-vote": {
+  "w": 40,
+  "h": 40,
+  "frames": [
+   500,
+   400,
+   500,
+   200,
+   1000
+  ],
+  "tags": {
+   "play": [
+    0,
+    4
+   ]
+  },
+  "pivot": {
+   "x": 20,
+   "y": 20
+  },
+  "teamed": false,
+  "mode": "champion",
+  "group": "steps"
+ },
+ "chance-shield": {
+  "w": 10,
+  "h": 12,
+  "frames": [
+   100,
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 5,
+   "y": 6
+  },
+  "teamed": false,
+  "mode": "champion",
+  "group": "versus"
+ },
+ "streak-gem": {
+  "w": 7,
+  "h": 7,
+  "frames": [
+   100,
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 3,
+   "y": 3
+  },
+  "teamed": false,
+  "mode": "champion",
+  "group": "versus"
+ },
+ "vs-badge": {
+  "w": 22,
+  "h": 26,
+  "frames": [
+   2600,
+   70,
+   70,
+   70,
+   100
+  ],
+  "tags": {
+   "glint": [
+    0,
+    4
+   ]
+  },
+  "pivot": {
+   "x": 11,
+   "y": 13
+  },
+  "teamed": false,
+  "mode": "champion",
+  "group": "versus"
+ },
+ "trove-chest": {
+  "w": 64,
+  "h": 48,
+  "frames": [
+   450,
+   70,
+   70,
+   70,
+   70,
+   60,
+   60,
+   80,
+   80,
+   80,
+   80,
+   100,
+   500,
+   500,
+   1200
+  ],
+  "tags": {
+   "burst": [
+    0,
+    12
+   ],
+   "rest": [
+    12,
+    14
+   ]
+  },
+  "pivot": {
+   "x": 32,
+   "y": 47
+  },
+  "teamed": false,
+  "mode": "peril",
+  "group": "treasure"
+ },
+ "bush": {
+  "w": 17,
+  "h": 11,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 10
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "cloud": {
+  "w": 40,
+  "h": 14,
+  "frames": [
+   100,
+   100,
+   100,
+   100,
+   100,
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 20,
+   "y": 13
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "field-wide": {
+  "w": 720,
+  "h": 405,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 0,
+   "y": 0
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "field": {
+  "w": 480,
+  "h": 270,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 0,
+   "y": 0
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "forest-edge": {
+  "w": 96,
+  "h": 96,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 0,
+   "y": 0
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "forest": {
+  "w": 96,
+  "h": 64,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 0,
+   "y": 0
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "orb": {
+  "w": 32,
+  "h": 32,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 16,
+   "y": 16
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "pine": {
+  "w": 14,
+  "h": 23,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 7,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "rocks": {
+  "w": 17,
+  "h": 11,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 8,
+   "y": 10
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "sky-strip": {
+  "w": 2,
+  "h": 124,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 0,
+   "y": 0
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "tree": {
+  "w": 21,
+  "h": 24,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 10,
+   "y": 23
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "vista-day": {
+  "w": 320,
+  "h": 150,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 160,
+   "y": 96
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "vista-dusk": {
+  "w": 320,
+  "h": 150,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 160,
+   "y": 96
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "vista-night": {
+  "w": 320,
+  "h": 150,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 160,
+   "y": 96
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "backgrounds"
+ },
+ "flag-banner": {
+  "w": 15,
+  "h": 15,
+  "frames": [
+   180,
+   180,
+   180,
+   180,
+   400
+  ],
+  "tags": {
+   "wave": [
+    0,
+    3
+   ],
+   "tattered": [
+    4,
+    4
+   ]
+  },
+  "pivot": {
+   "x": 1,
+   "y": 14
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "flag-gonfalon": {
+  "w": 15,
+  "h": 15,
+  "frames": [
+   180,
+   180,
+   180,
+   180,
+   400
+  ],
+  "tags": {
+   "wave": [
+    0,
+    3
+   ],
+   "tattered": [
+    4,
+    4
+   ]
+  },
+  "pivot": {
+   "x": 1,
+   "y": 14
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "flag-pennant": {
+  "w": 15,
+  "h": 15,
+  "frames": [
+   180,
+   180,
+   180,
+   180,
+   400
+  ],
+  "tags": {
+   "wave": [
+    0,
+    3
+   ],
+   "tattered": [
+    4,
+    4
+   ]
+  },
+  "pivot": {
+   "x": 1,
+   "y": 14
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "flag-swallowtail": {
+  "w": 15,
+  "h": 15,
+  "frames": [
+   180,
+   180,
+   180,
+   180,
+   400
+  ],
+  "tags": {
+   "wave": [
+    0,
+    3
+   ],
+   "tattered": [
+    4,
+    4
+   ]
+  },
+  "pivot": {
+   "x": 1,
+   "y": 14
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "keep-chapel": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {
+   "whole": [
+    0,
+    0
+   ],
+   "cracked": [
+    1,
+    1
+   ],
+   "crumbling": [
+    2,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "keep-gatehouse": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {
+   "whole": [
+    0,
+    0
+   ],
+   "cracked": [
+    1,
+    1
+   ],
+   "crumbling": [
+    2,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "keep-hall": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {
+   "whole": [
+    0,
+    0
+   ],
+   "cracked": [
+    1,
+    1
+   ],
+   "crumbling": [
+    2,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "keep-keep": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {
+   "whole": [
+    0,
+    0
+   ],
+   "cracked": [
+    1,
+    1
+   ],
+   "crumbling": [
+    2,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "mound": {
+  "w": 78,
+  "h": 18,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 39,
+   "y": 4
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "ruins": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "scaffold": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "top-keep-battlements": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "top-keep-cone": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "top-keep-dome": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "top-keep-spire": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "top-tower-battlements": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "top-tower-cone": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "top-tower-dome": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "top-tower-spire": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "tower-bastion": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {
+   "whole": [
+    0,
+    0
+   ],
+   "cracked": [
+    1,
+    1
+   ],
+   "crumbling": [
+    2,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "tower-round": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {
+   "whole": [
+    0,
+    0
+   ],
+   "cracked": [
+    1,
+    1
+   ],
+   "crumbling": [
+    2,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "tower-slim": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {
+   "whole": [
+    0,
+    0
+   ],
+   "cracked": [
+    1,
+    1
+   ],
+   "crumbling": [
+    2,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "tower-square": {
+  "w": 72,
+  "h": 72,
+  "frames": [
+   100,
+   100,
+   100
+  ],
+  "tags": {
+   "whole": [
+    0,
+    0
+   ],
+   "cracked": [
+    1,
+    1
+   ],
+   "crumbling": [
+    2,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 68
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "castle"
+ },
+ "builder": {
+  "w": 18,
+  "h": 16,
+  "frames": [
+   110,
+   110,
+   110,
+   110,
+   120,
+   120,
+   120,
+   120,
+   120,
+   120,
+   120,
+   120,
+   140,
+   90,
+   160
+  ],
+  "tags": {
+   "walk": [
+    0,
+    3
+   ],
+   "stone": [
+    4,
+    7
+   ],
+   "plank": [
+    8,
+    11
+   ],
+   "hammer": [
+    12,
+    14
+   ]
+  },
+  "pivot": {
+   "x": 8,
+   "y": 15
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "guard": {
+  "w": 10,
+  "h": 15,
+  "frames": [
+   120,
+   120,
+   120,
+   120
+  ],
+  "tags": {
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 5,
+   "y": 14
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "herald": {
+  "w": 21,
+  "h": 24,
+  "frames": [
+   300,
+   150,
+   150,
+   150
+  ],
+  "tags": {
+   "idle": [
+    0,
+    0
+   ],
+   "blow": [
+    1,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 6,
+   "y": 23
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "horse": {
+  "w": 36,
+  "h": 27,
+  "frames": [
+   80,
+   80,
+   80,
+   80,
+   400
+  ],
+  "tags": {
+   "gallop": [
+    0,
+    3
+   ],
+   "rear": [
+    4,
+    4
+   ]
+  },
+  "pivot": {
+   "x": 18,
+   "y": 26
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "peek": {
+  "w": 8,
+  "h": 6,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 4,
+   "y": 5
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "rogue": {
+  "w": 18,
+  "h": 21,
+  "frames": [
+   90,
+   90,
+   90,
+   90,
+   120,
+   60,
+   100,
+   400
+  ],
+  "tags": {
+   "run": [
+    0,
+    3
+   ],
+   "bash": [
+    4,
+    6
+   ],
+   "idle": [
+    7,
+    7
+   ]
+  },
+  "pivot": {
+   "x": 9,
+   "y": 20
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "villager-a": {
+  "w": 8,
+  "h": 12,
+  "frames": [
+   120,
+   120,
+   120,
+   120
+  ],
+  "tags": {
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 4,
+   "y": 11
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "villager-b": {
+  "w": 8,
+  "h": 12,
+  "frames": [
+   120,
+   120,
+   120,
+   120
+  ],
+  "tags": {
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 4,
+   "y": 11
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "villager-c": {
+  "w": 8,
+  "h": 12,
+  "frames": [
+   120,
+   120,
+   120,
+   120
+  ],
+  "tags": {
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 4,
+   "y": 11
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
+ "arrow": {
+  "w": 25,
+  "h": 25,
+  "frames": [
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 12,
+   "y": 12
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "boom": {
+  "w": 60,
+  "h": 60,
+  "frames": [
+   60,
+   60,
+   80,
+   120,
+   140,
+   160,
+   180
+  ],
+  "tags": {
+   "boom": [
+    0,
+    6
+   ]
+  },
+  "pivot": {
+   "x": 30,
+   "y": 33
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "cannonball": {
+  "w": 9,
+  "h": 9,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 4,
+   "y": 4
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "chip": {
+  "w": 6,
+  "h": 6,
+  "frames": [
+   60,
+   60,
+   60,
+   60
+  ],
+  "tags": {
+   "tumble": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 3,
+   "y": 3
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "dust-big": {
+  "w": 96,
+  "h": 39,
+  "frames": [
+   60,
+   60,
+   70,
+   80,
+   80,
+   80,
+   80
+  ],
+  "tags": {
+   "dust": [
+    0,
+    6
+   ]
+  },
+  "pivot": {
+   "x": 48,
+   "y": 33
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "dust-small": {
+  "w": 36,
+  "h": 21,
+  "frames": [
+   50,
+   60,
+   60,
+   70,
+   80,
+   80
+  ],
+  "tags": {
+   "dust": [
+    0,
+    5
+   ]
+  },
+  "pivot": {
+   "x": 18,
+   "y": 18
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "flare": {
+  "w": 48,
+  "h": 48,
+  "frames": [
+   60,
+   60,
+   60,
+   60
+  ],
+  "tags": {
+   "flare": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 24,
+   "y": 24
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "glow-pool": {
+  "w": 120,
+  "h": 34,
+  "frames": [
+   260,
+   200,
+   360,
+   200
+  ],
+  "tags": {
+   "pulse": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 60,
+   "y": 17
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "puff": {
+  "w": 24,
+  "h": 24,
+  "frames": [
+   50,
+   60,
+   70,
+   80,
+   90
+  ],
+  "tags": {
+   "puff": [
+    0,
+    4
+   ]
+  },
+  "pivot": {
+   "x": 12,
+   "y": 15
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "shield": {
+  "w": 84,
+  "h": 75,
+  "frames": [
+   60,
+   60,
+   60,
+   60,
+   60,
+   60,
+   120,
+   120,
+   120,
+   120,
+   120,
+   120,
+   60,
+   60,
+   60
+  ],
+  "tags": {
+   "rise": [
+    0,
+    5
+   ],
+   "idle": [
+    6,
+    11
+   ],
+   "hit": [
+    12,
+    14
+   ]
+  },
+  "pivot": {
+   "x": 42,
+   "y": 73
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "effects"
+ },
+ "cannon-barrel": {
+  "w": 42,
+  "h": 42,
+  "frames": [
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 21,
+   "y": 21
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "props"
+ },
+ "cannon-mount": {
+  "w": 30,
+  "h": 57,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 15,
+   "y": 1
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "props"
+ },
+ "fuse-spark": {
+  "w": 8,
+  "h": 8,
+  "frames": [
+   60,
+   60,
+   60
+  ],
+  "tags": {
+   "fizz": [
+    0,
+    2
+   ]
+  },
+  "pivot": {
+   "x": 4,
+   "y": 4
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "props"
+ },
+ "clearing": {
+  "w": 12,
+  "h": 12,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 0,
+   "y": 0
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "tiles"
+ },
+ "road": {
+  "w": 12,
+  "h": 12,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 0,
+   "y": 0
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "tiles"
+ },
+ "brick-gone": {
+  "w": 15,
+  "h": 9,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 7,
+   "y": 4
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "ui"
+ },
+ "brick": {
+  "w": 15,
+  "h": 9,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 7,
+   "y": 4
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "ui"
+ },
+ "castles-logo": {
+  "w": 72,
+  "h": 45,
+  "frames": [
+   180,
+   180,
+   180,
+   180
+  ],
+  "tags": {
+   "wave": [
+    0,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 36,
+   "y": 22
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "ui"
+ },
+ "health": {
+  "w": 18,
+  "h": 18,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 9,
+   "y": 9
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "ui"
+ },
+ "horseshoe-empty": {
+  "w": 18,
+  "h": 18,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 9,
+   "y": 9
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "ui"
+ },
+ "horseshoe": {
+  "w": 18,
+  "h": 18,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 9,
+   "y": 9
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "ui"
+ },
+ "shield-icon": {
+  "w": 12,
+  "h": 12,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 6,
+   "y": 6
+  },
+  "teamed": false,
+  "mode": "castles",
+  "group": "ui"
+ },
+ "stampede": {
+  "w": 21,
+  "h": 21,
+  "frames": [
+   100
+  ],
+  "tags": {},
+  "pivot": {
+   "x": 10,
+   "y": 10
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "ui"
+ }
+}

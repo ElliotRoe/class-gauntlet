@@ -10,6 +10,7 @@ test('a question needs its text, two to four filled-in answers that differ, and 
   expect(questionProblems(q({ prompt: '  ' }))).toEqual(['Write the question.']);
   expect(questionProblems(q({ choices: ['54', ' '] }))).toEqual(['Fill in every answer, or remove the empty one.']);
   expect(questionProblems(q({ choices: ['56', '56 '] }))).toEqual(['Two answers are the same.']);
+  expect(questionProblems(q({ choices: ['Polish', 'polish'] }))).toEqual([]); // capitals tell them apart
   expect(questionProblems(q({ choices: ['56'], correct: 0 }))).toEqual(['Give at least two answers.']);
   expect(questionProblems(q({ correct: 5 }))).toEqual(['Mark the right answer.']);
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Sprite from '#lib/art/Sprite.svelte';
   import { goto } from '$app/navigation';
   import Avatar from '#lib/components/Avatar.svelte';
   import Brand from '#lib/components/Brand.svelte';
@@ -56,7 +57,7 @@
       <HeroArt />
     </section>
 
-    <div class="divider" aria-hidden="true"><span>⚔</span></div>
+    <div class="divider" aria-hidden="true"><Sprite name="swords" scale={2} /></div>
 
     <section class="band" id="how" aria-labelledby="how-heading">
       <div class="section">
@@ -298,8 +299,6 @@
     gap: 1rem;
     width: min(1120px, calc(100% - 32px));
     margin: 0 auto;
-    color: var(--or);
-    font-size: 1.4rem;
   }
   .divider::before,
   .divider::after {

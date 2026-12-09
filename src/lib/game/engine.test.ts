@@ -10,7 +10,7 @@ const questions: Question[] = Array.from({ length: 5 }, (_, i) => ({
   correct: 1,
 }));
 
-function setup(names = ['Ana', 'Ben', 'Cy', 'Dee']) {
+function setup(names = ['Ana', 'Ben', 'Cy', 'Dee'], settings: Partial<Settings> = {}) {
   let now = 1_000_000;
   let seed = 1;
   const clock = {
@@ -20,7 +20,11 @@ function setup(names = ['Ana', 'Ben', 'Cy', 'Dee']) {
       return seed / 2147483647;
     },
   };
-  const engine = new Engine(createSession({ code: 'ABC234', setTitle: 'Test', questions, clock }), clock);
+  const engine = new Engine(
+    // Answers stay where they were written unless a test shuffles them.
+    createSession({ code: 'ABC234', setTitle: 'Test', questions, settings: { shuffleAnswers: false, ...settings }, clock }),
+    clock,
+  );
   const ids = names.map((nickname) => {
     const joined = engine.join({ nickname });
     if (!joined.ok) throw new Error(joined.message);
@@ -147,6 +151,46 @@ describe('Class Gauntlet engine', () => {
     expect(engine.session.phase).toBe('PHASE_A_LOCKED');
   });
 
+  test('The teacher can add time to the class’s answers, paused or not', () => {
+    const { engine, ids, advance } = setup(['Ana', 'Ben', 'Cy', 'Dee'], { timerSeconds: 20 });
+    engine.startGame(ids[0]);
+    expect(engine.extendTime(5).ok).toBe(false); // no question open yet
+    engine.openQuestion();
+    expect(engine.extendTime(30).ok).toBe(true);
+    advance(49_000);
+    expect(engine.tick()).toBe(false);
+    engine.pause();
+    expect(engine.extendTime(5).ok).toBe(true);
+    engine.resume();
+    advance(5_900);
+    expect(engine.tick()).toBe(false);
+    advance(200);
+    expect(engine.tick()).toBe(true);
+  });
+
+  test('Seconds to answer go up to 600', () => {
+    const { engine } = setup();
+    expect(engine.updateSettings({ timerSeconds: 600 }).ok).toBe(true);
+    expect(engine.updateSettings({ timerSeconds: 601 })).toEqual({ ok: false, message: 'Timer must be 5 to 600 seconds.' });
+  });
+
+  test('With No time limit a question stays open until the teacher locks it', () => {
+    const { engine, ids, advance } = setup(['Ana', 'Ben', 'Cy'], { noTimeLimit: true });
+    engine.startGame(ids[0]);
+    engine.openQuestion();
+    expect(engine.session.game!.active!.deadline).toBeNull();
+    advance(3_600_000);
+    expect(engine.tick()).toBe(false);
+    expect(engine.answer(ids[1], engine.session.game!.active!.id, 1).ok).toBe(true);
+    expect(engine.extendTime(30).ok).toBe(false);
+    engine.pause();
+    engine.resume();
+    expect(engine.session.game!.active!.deadline).toBeNull();
+    expect(engine.session.phase).toBe('PHASE_A');
+    expect(engine.lock().ok).toBe(true);
+    expect(engine.session.phase).toBe('PHASE_A_LOCKED');
+  });
+
   test('Views hide the question from The One and the projector during Phase A, and the answer until reveal', () => {
     const { engine, ids } = setup();
     const [one, ben] = ids;
@@ -212,7 +256,7 @@ describe('Class Gauntlet engine', () => {
     engine.showToOne();
     engine.oneAnswer(one, engine.session.game!.active!.id, 1);
     engine.reveal();
-    while (engine.session.game!.offset < engine.session.game!.deck.length - 1) {
+    while (engine.session.game!.offset < engine.session.game!.size! - 1) {
       engine.next();
       answerAll(engine, { [ben]: 1, [cy]: 1 });
       engine.showToOne();
@@ -406,7 +450,7 @@ describe('Champion with no student devices', () => {
     let now = 1_000_000;
     const clock = { now: () => now, random: () => 0.5 };
     const engine = new Engine(
-      createSession({ code: 'ABC234', setTitle: 'Test', questions, settings: { questionsPerGame: 3, strikes: 2, ...settings }, noDevices: true, clock }),
+      createSession({ code: 'ABC234', setTitle: 'Test', questions, settings: { questionsPerGame: 3, strikes: 2, shuffleAnswers: false, ...settings }, noDevices: true, clock }),
       clock,
     );
     const ok = (result: { ok: boolean; message?: string }) => expect(result).toEqual({ ok: true });
@@ -524,5 +568,130 @@ describe('Champion with no student devices', () => {
     ok(engine.helpTrust(one));
     expect(engine.session.game!.active!.oneAnswer).toBe(0);
     expect(engine.session.phase).toBe('ONE_LOCKED');
+  });
+});
+
+describe('Champion questions', () => {
+  describe('the deck', () => {
+    /** Plays one question where the champion is right and every challenger is wrong, so the round ends at once. */
+    function knockOutTheClass(engine: Engine, one: string, others: string[]) {
+      expect(engine.openQuestion().ok).toBe(true);
+      const asked = engine.session.game!.active!.question.id;
+      answerAll(engine, Object.fromEntries(others.map((id) => [id, 0])));
+      engine.showToOne();
+      engine.oneAnswer(one, engine.session.game!.active!.id, 1);
+      engine.reveal();
+      return asked;
+    }
+
+    test('a round that ends early leaves its unasked questions for the next round', () => {
+      const { engine, ids } = setup(['Ana', 'Ben'], { questionsPerGame: 3, rescueStreak: 0 });
+      const [ana, ben] = ids;
+      const asked: string[] = [];
+      for (let round = 0; round < questions.length; round++) {
+        const [one, other] = round % 2 ? [ben, ana] : [ana, ben];
+        engine.player(other)!.role = 'mob';
+        expect(engine.startGame(one).ok).toBe(true);
+        expect(engine.session.game!.size).toBe(3);
+        asked.push(knockOutTheClass(engine, one, [other]));
+        expect(engine.session.game!.result?.reason).toBe('mob_emptied');
+        engine.next();
+      }
+      // Every question once before any comes back.
+      expect(asked).toEqual(['q0', 'q1', 'q2', 'q3', 'q4']);
+    });
+
+    test('the round still lasts questionsPerGame questions, and the view counts them', () => {
+      const { engine, ids } = setup(['Ana', 'Ben', 'Cy'], { questionsPerGame: 2, rescueStreak: 0 });
+      const [one, ben, cy] = ids;
+      engine.startGame(one);
+      engine.openQuestion();
+      expect(buildView(engine.session, { kind: 'host' }).game).toMatchObject({ deckSize: 2, questionIndex: 1 });
+      answerAll(engine, { [ben]: 1, [cy]: 1 });
+      engine.showToOne();
+      engine.oneAnswer(one, engine.session.game!.active!.id, 1);
+      engine.reveal();
+      expect(engine.session.game!.result).toBeNull();
+      engine.next();
+      answerAll(engine, { [ben]: 1, [cy]: 1 });
+      engine.showToOne();
+      engine.oneAnswer(one, engine.session.game!.active!.id, 1);
+      engine.reveal();
+      expect(engine.session.game!.result?.reason).toBe('deck_survived');
+    });
+
+    test('a game saved before questions were drawn one at a time plays on from its dealt deck', () => {
+      const { engine, ids } = setup(['Ana', 'Ben', 'Cy']);
+      const [one] = ids;
+      engine.startGame(one);
+      const game = engine.session.game!;
+      game.deck = [4, 3, 2];
+      delete game.size;
+      engine.openQuestion();
+      expect(engine.session.game!.active!.question.id).toBe('q4');
+      expect(buildView(engine.session, { kind: 'host' }).game).toMatchObject({ deckSize: 3 });
+    });
+  });
+
+  describe('shuffling the answers', () => {
+    const wordy: Question[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `w${i}`,
+      prompt: `Question ${i}`,
+      choices: ['right', 'wrong 1', 'wrong 2', 'wrong 3'],
+      correct: 0,
+      rich: {
+        prompt: [{ type: 'text', text: `Question ${i}` }],
+        choices: ['right', 'wrong 1', 'wrong 2', 'wrong 3'].map((text) => [{ type: 'text', text }]),
+      },
+    }));
+
+    function play(shuffleAnswers: boolean) {
+      let seed = 7;
+      const clock = { now: () => 1_000_000, random: () => ((seed = (seed * 16807) % 2147483647) / 2147483647) };
+      const engine = new Engine(
+        createSession({ code: 'ABC234', setTitle: 'T', questions: wordy, settings: { shuffleAnswers, questionsPerGame: 6, rescueStreak: 0 }, clock }),
+        clock,
+      );
+      const [one, ben] = ['Ana', 'Ben'].map((nickname) => {
+        const joined = engine.join({ nickname });
+        if (!joined.ok) throw new Error(joined.message);
+        return joined.player.id;
+      });
+      engine.startGame(one);
+      const shown: Question[] = [];
+      for (let i = 0; i < 6; i++) {
+        if (i) engine.next();
+        else engine.openQuestion();
+        const q = engine.session.game!.active!.question;
+        shown.push(q);
+        answerAll(engine, { [ben]: q.correct });
+        engine.showToOne();
+        engine.oneAnswer(one, engine.session.game!.active!.id, q.correct);
+        engine.reveal();
+        expect(engine.session.game!.reveal!.oneCorrect).toBe(true);
+      }
+      return { shown, engine };
+    }
+
+    test('on, each question’s choices are mixed up and the right answer moves with them', () => {
+      const { shown, engine } = play(true);
+      for (const q of shown) {
+        expect([...q.choices].sort()).toEqual(['right', 'wrong 1', 'wrong 2', 'wrong 3']);
+        expect(q.choices[q.correct]).toBe('right');
+        expect(q.rich!.choices.map((c) => (c[0] as { text: string }).text)).toEqual(q.choices);
+      }
+      expect(new Set(shown.map((q) => q.correct)).size).toBeGreaterThan(1);
+      // The bank's own questions are left as written.
+      expect(engine.session.questions.every((q) => q.correct === 0 && q.choices[0] === 'right')).toBe(true);
+    });
+
+    test('off, the choices stay where the teacher wrote them', () => {
+      const { shown } = play(false);
+      for (const q of shown) expect(q.choices).toEqual(['right', 'wrong 1', 'wrong 2', 'wrong 3']);
+    });
+
+    test('it is on unless the teacher turns it off', () => {
+      expect(createSession({ code: 'ABC234', setTitle: 'T', questions: wordy }).settings.shuffleAnswers).toBe(true);
+    });
   });
 });

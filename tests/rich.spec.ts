@@ -48,7 +48,7 @@ test('a question with math and a picture is written in the editor and shows on a
   await expect(phone.locator('.prompt .katex')).toBeVisible();
   await expect(phone.locator('.prompt img')).toHaveAttribute('src', /^blob:/);
   expect(await phone.locator('.prompt img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(300);
-  await phone.getByRole('button', { name: 'A: 9' }).click();
+  await phone.getByRole('button', { name: /^[A-D]: 9$/ }).click();
   await expect(phone.getByRole('heading', { name: 'Correct!' })).toBeVisible();
 });
 

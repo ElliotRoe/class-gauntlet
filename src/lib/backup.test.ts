@@ -19,6 +19,8 @@ test('a backup holds the banks, History and every Game Mode’s rules and setup,
     'classgauntlet:history': JSON.stringify([{ id: 'g1' }]),
     'classgauntlet:peril-setup': JSON.stringify({ solo: false, teamCount: 3 }),
     'classgauntlet:classic-rules': JSON.stringify({ timerSeconds: 30 }),
+    'classgauntlet:castles-rules': JSON.stringify({ answerSeconds: 45 }),
+    'classgauntlet:castles-setup': JSON.stringify({ teamCount: 5, assign: 'manual' }),
     'classgauntlet:host': JSON.stringify({ code: '1234' }),
     'classgauntlet:seat:1234': 'x',
   });
@@ -30,6 +32,8 @@ test('a backup holds the banks, History and every Game Mode’s rules and setup,
     history: [{ id: 'g1' }],
     perilSetup: { solo: false, teamCount: 3 },
     classicRules: { timerSeconds: 30 },
+    castlesRules: { answerSeconds: 45 },
+    castlesSetup: { teamCount: 5, assign: 'manual' },
   });
   expect(describeBackup(backup)).toBe('1 question bank (2 questions), 1 game in History');
   expect(describeBackup({ ...backup, data: { ...backup.data, pictures: [{ hash: 'h', type: 'image/png', data: '' }] } })).toBe(

@@ -1,4 +1,4 @@
-import { standings, type Standing } from './engine';
+import { roundLength, standings, type Standing } from './engine';
 import type { EndReason, GameResult, Help, HelpResult, Phase, Role, ScoreDelta, Session } from './types';
 import { richShown, type RichQuestion } from '../rich/text';
 
@@ -166,7 +166,7 @@ export function buildView(
           strikes: game.strikes,
           baseStrikes: s.settings.strikes,
           bank: game.bank,
-          deckSize: game.deck.length,
+          deckSize: roundLength(game),
           questionIndex: active?.index ?? game.offset,
           helpsAvailable: {
             poll: s.settings.helpsPerGame.poll > 0 && !game.helpsUsed.poll,

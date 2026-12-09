@@ -6,7 +6,9 @@ import {
   type Clock,
   type Result,
 } from '../engine';
+import { withShuffledChoices } from '../choices';
 import {
+  BUZZ_GRACE_MS,
   DEFAULT_PERIL_SETTINGS,
   type Column,
   type PerilPlayer,
@@ -31,6 +33,15 @@ import {
 
 const ok: Result = { ok: true };
 const no = (message: string): Result => ({ ok: false, message });
+
+export { BUZZ_GRACE_MS };
+
+const SECONDS_RULES = [
+  ['buzzSeconds', 'Seconds to buzz', 3, 60],
+  ['answerSeconds', 'Seconds to answer', 3, 600],
+  ['voteSeconds', 'Seconds for a Team to vote', 5, 600],
+  ['wagerSeconds', 'Seconds to wager', 5, 60],
+] as const;
 
 const systemClock: Clock = { now: () => Date.now(), random: () => Math.random() };
 
@@ -182,7 +193,12 @@ export class PerilEngine {
     const s = this.session;
     if (s.phase !== 'LOBBY' && s.phase !== 'FINAL') return no('Change the rules between boards.');
     const { teams: _, ...rules } = settings as Partial<PerilSettings>;
-    s.settings = { ...s.settings, ...rules };
+    const next = { ...s.settings, ...rules };
+    for (const [key, label, min, max] of SECONDS_RULES) {
+      const value = next[key];
+      if (!Number.isInteger(value) || value < min || value > max) return no(`${label} must be ${min} to ${max}.`);
+    }
+    s.settings = next;
     return this.changed();
   }
 
@@ -265,6 +281,8 @@ export class PerilEngine {
       return no('It’s not your pick.');
     const tile = this.tileAt(column, row);
     if (!tile || s.played.includes(`${column}:${row}`)) return no('That tile has been played.');
+    // The board holds its own copy of each question, so the shuffled choices are what every screen reads.
+    if (s.settings.shuffleAnswers) tile.question = withShuffledChoices(tile.question, this.clock.random);
     s.open = {
       column,
       row,
@@ -369,6 +387,7 @@ export class PerilEngine {
     open.answering = contender;
     open.buzzer = playerId;
     open.votes = [];
+    open.buzzedAt = this.clock.now();
     open.deadline =
       this.clock.now() +
       (s.settings.teams ? s.settings.voteSeconds : s.settings.answerSeconds) * 1000;
@@ -414,6 +433,7 @@ export class PerilEngine {
       ? this.contenderOf(playerId) === open.answering
       : open.buzzer === playerId;
     if (!answering) return no('It’s not your turn to answer.');
+    if (open.buzzedAt != null && this.clock.now() < open.buzzedAt + BUZZ_GRACE_MS) return no('Look at the answers first.');
     if (!Number.isInteger(choice) || choice < 0 || choice >= tile.question.choices.length)
       return no('Pick one of the answers.');
     open.votes = open.votes.filter((vote) => vote.playerId !== playerId);
@@ -489,6 +509,15 @@ export class PerilEngine {
     const s = this.session;
     s.open!.deadline = null;
     s.phase = 'REVEAL';
+    return this.changed();
+  }
+
+  /** Adds time to whichever clock is running (buzzing, answering, wagering); the rules stay as they are. */
+  extendTime(seconds: number): Result {
+    const open = this.session.open;
+    if (!Number.isFinite(seconds) || seconds <= 0) return no('Add some seconds.');
+    if (!open?.deadline) return no('No clock is running.');
+    open.deadline = Math.max(open.deadline, this.clock.now()) + seconds * 1000;
     return this.changed();
   }
 

@@ -424,11 +424,13 @@ test('questions Class Gauntlet can’t play are named; a version it can’t read
     { id: 'q2', type: 'multiple-choice', stem, choices: choices(3, []) },
     { id: 'q3', type: 'multiple-choice', stem, choices: choices(3, [0, 1]) },
     { id: 'q4', type: 'fill-in-the-blank', stem },
-    { id: 'q5', type: 'multiple-choice', stem, choices: [q1Choice('q5-c1', 'Same', true), q1Choice('q5-c2', 'same', false)] },
+    { id: 'q5', type: 'multiple-choice', stem, choices: [q1Choice('q5-c1', 'Same', true), q1Choice('q5-c2', 'Same', false)] },
     { id: 'q6', type: 'multiple-choice', stem, choices: choices(4, [3]) },
+    // Capital letters tell answers apart.
+    { id: 'q7', type: 'multiple-choice', stem, choices: [q1Choice('q7-c1', 'Polish', true), q1Choice('q7-c2', 'polish', false)] },
   ];
   const read = await readBankFile({ name: 'mixed.json', bytes: new TextEncoder().encode(JSON.stringify(record)) });
-  expect(read.sets[0].questions.map((q) => q.correct)).toEqual([3]);
+  expect(read.sets[0].questions.map((q) => q.correct)).toEqual([3, 0]);
   expect(read.errors).toEqual([
     'Question 1: it has 5 answer choices, and Class Gauntlet plays 2 to 4.',
     'Question 2: no answer choice is marked right.',

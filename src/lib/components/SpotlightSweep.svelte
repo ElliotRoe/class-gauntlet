@@ -1,8 +1,10 @@
 <script lang="ts">
   // The whole class in the dark; a spotlight wanders over the crowd and lands
-  // on the new champion. Used when a round begins.
+  // on the new champion. Used when a round begins. The dark and the light are
+  // dithered pixels (PixelLight), not a smooth gradient.
   import { untrack } from 'svelte';
   import Avatar from './Avatar.svelte';
+  import PixelLight from './art/PixelLight.svelte';
   import type { CrowdMember } from './Crowd.svelte';
 
   let {
@@ -56,7 +58,8 @@
     let frame = 0;
     const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
     const step = (now: number) => {
-      const elapsed = now - t0;
+      // A frame's timestamp can be a touch earlier than t0.
+      const elapsed = Math.max(0, now - t0);
       if (elapsed >= totalMs) return land();
       const leg = Math.min(legs.length - 2, Math.floor(elapsed / legMs));
       const t = ease(Math.min(1, (elapsed - leg * legMs) / legMs));
@@ -74,7 +77,7 @@
   }
 </script>
 
-<div class="sweep" class:landed bind:this={box} style="--x: {x}px; --y: {y}px; --s: {size}px">
+<div class="sweep" class:landed bind:this={box} style="--s: {size}px">
   <ul>
     {#each people as p (p.id)}
       <li data-id={p.id} class:chosen={landed && p.id === targetId}>
@@ -83,7 +86,7 @@
       </li>
     {/each}
   </ul>
-  <div class="dark" aria-hidden="true"></div>
+  <PixelLight mode="dark" {x} {y} radius={size * (landed ? 1.5 : 1.1)} />
 </div>
 
 <style>
@@ -116,28 +119,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Lifted, not scaled: the avatar is pixel art and stays at a whole scale. */
   li.chosen {
-    transform: scale(1.35);
+    transform: translateY(-6px);
     z-index: 2;
-  }
-  .dark {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-      circle calc(var(--s) * 1.1) at var(--x) var(--y),
-      rgb(255 236 180 / 0.18) 0,
-      rgb(255 236 180 / 0.06) 60%,
-      rgb(20 14 10 / 0.86) 100%
-    );
-    transition: background 0.3s;
-  }
-  .landed .dark {
-    background: radial-gradient(
-      circle calc(var(--s) * 1.5) at var(--x) var(--y),
-      rgb(255 236 180 / 0.25) 0,
-      rgb(255 236 180 / 0.08) 60%,
-      rgb(20 14 10 / 0.9) 100%
-    );
   }
 </style>

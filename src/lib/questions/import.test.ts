@@ -37,6 +37,12 @@ test('a tab-separated paste, with the answer given as text, skips a row whose ch
   expect(errors).toEqual(['Question 2 (line 3): two answer choices are the same.']);
 });
 
+test('answers that differ only by capital letters aren’t the same', async () => {
+  const { sets, errors } = await importPasted('Question\tA\tB\tAnswer\nWhich is the nationality?\tPolish\tpolish\tA\n');
+  expect(errors).toEqual([]);
+  expect(sets[0].questions[0].choices).toEqual(['Polish', 'polish']);
+});
+
 test('exporting several banks keeps each bank’s title on re-import, under a bank title column', async () => {
   const [first] = (await importQuestionFile(file('Facts.csv', templateCsv))).sets;
   const second = { ...first, id: 'b', title: 'Second, with comma' };

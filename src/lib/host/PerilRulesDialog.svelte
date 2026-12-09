@@ -27,10 +27,11 @@
     <form onsubmit={save}>
       <h2 id="peril-rules-title">Rules of the realm</h2>
       <label class="check"><input type="checkbox" bind:checked={rules.wrongAnswerPenalty} /> <span><strong>Lose points for a wrong answer</strong></span></label>
+      <label class="check"><input type="checkbox" bind:checked={rules.shuffleAnswers} /> <span><strong>Shuffle the answers</strong></span></label>
       <label class="check"><input type="checkbox" bind:checked={rules.treasureTrove} /> <span><strong>Treasure Trove</strong> <small>(from the next board)</small></span></label>
       <label class="field">Seconds to buzz <input type="number" min="3" max="60" bind:value={rules.buzzSeconds} /></label>
-      <label class="field">Seconds to answer (Solo) <input type="number" min="3" max="60" bind:value={rules.answerSeconds} /></label>
-      <label class="field">Seconds for a Team to vote <input type="number" min="5" max="60" bind:value={rules.voteSeconds} /></label>
+      <label class="field">Seconds to answer (Solo) <input type="number" min="3" max="600" bind:value={rules.answerSeconds} /></label>
+      <label class="field">Seconds for a Team to vote <input type="number" min="5" max="600" bind:value={rules.voteSeconds} /></label>
       <label class="field">Seconds to wager <input type="number" min="5" max="60" bind:value={rules.wagerSeconds} /></label>
       <p class="hint">Your next game starts with these too.</p>
       {#if host.notice}<p class="problem" role="alert">{host.notice}</p>{/if}

@@ -15,7 +15,7 @@ export function questionProblems(q: Question): string[] {
     // A choice with a picture or formatting is told apart by all of it, not just its words.
     const keys = choices.map((c, i) => {
       const rich = q.rich?.choices[i];
-      return rich && !isPlain(rich) ? JSON.stringify(rich) : c.toLowerCase();
+      return rich && !isPlain(rich) ? JSON.stringify(rich) : c;
     });
     if (new Set(keys).size !== keys.length) problems.push('Two answers are the same.');
   }

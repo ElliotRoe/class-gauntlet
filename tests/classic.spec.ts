@@ -29,17 +29,17 @@ test('Classic: everyone answers, the reveal names nobody, and the report lands i
   await teacher.getByRole('button', { name: 'Start' }).click();
 
   await expect(teacher.getByText('Question 1 of 2')).toBeVisible();
-  await ana.getByRole('button', { name: 'A: 8' }).click();
+  await ana.getByRole('button', { name: /^[A-D]: 8$/ }).click();
   await expect(ana.getByRole('heading', { name: 'Locked in!' })).toBeVisible();
-  await ben.getByRole('button', { name: 'B: −8' }).click();
+  await ben.getByRole('button', { name: /^[A-D]: −8$/ }).click();
   await expect(teacher.getByText('50% got it right')).toBeVisible();
   await expect(teacher.locator('.question')).not.toContainText('Ana');
   await expect(ana.getByRole('heading', { name: 'Correct!' })).toBeVisible();
   await expect(ben.getByRole('heading', { name: 'Not quite' })).toBeVisible();
 
   await teacher.getByRole('button', { name: /Next question/ }).click();
-  await ana.getByRole('button', { name: 'B: −6' }).click();
-  await ben.getByRole('button', { name: 'B: −6' }).click();
+  await ana.getByRole('button', { name: /^[A-D]: −6$/ }).click();
+  await ben.getByRole('button', { name: /^[A-D]: −6$/ }).click();
   await teacher.getByRole('button', { name: /See the report/ }).click();
   await expect(teacher.getByRole('heading', { name: 'The report' })).toBeVisible();
   await expect(ana.getByText('2 / 2')).toBeVisible();
@@ -47,6 +47,9 @@ test('Classic: everyone answers, the reveal names nobody, and the report lands i
   await expect(teacher.getByRole('row', { name: /Ana 2 of 2 answers/ })).toBeVisible();
   await teacher.getByRole('button', { name: /Finish and save to History/ }).click();
   await expect(ana.getByText('Thanks for playing!')).toBeVisible();
+  await expect(teacher.getByRole('heading', { name: 'Game over' })).toBeVisible();
+  await teacher.getByRole('link', { name: 'Back to games' }).click();
+  await expect(teacher).toHaveURL(/\/games$/);
 
   await teacher.goto('/history');
   await expect(teacher.getByText('Classic', { exact: true })).toBeVisible();

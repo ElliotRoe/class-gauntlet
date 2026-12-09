@@ -28,7 +28,8 @@
     question: Question;
     isNew: boolean;
     knownTopics: string[];
-    onsave: (question: Question) => void;
+    /** `another`: the teacher wants a new blank question in the same bank next. */
+    onsave: (question: Question, another?: boolean) => void;
     ondelete: () => void;
     onclose: () => void;
   } = $props();
@@ -66,10 +67,10 @@
     dialog.showModal();
   });
 
-  function save() {
+  function save(another = false) {
     const saved = current();
     problems = questionProblems(saved);
-    if (!problems.length) onsave(saved);
+    if (!problems.length) onsave(saved, another);
   }
 
   const field = (name: string) => ({
@@ -204,7 +205,8 @@
     {#if !isNew}<button class="btn-quiet danger" onclick={ondelete}><Trash2 size={16} aria-hidden="true" /> Delete</button>{/if}
     <span class="spacer"></span>
     <button class="btn-ghost" onclick={close}>Cancel</button>
-    <button class="btn-primary" onclick={save} title="Save (⌘/Ctrl + Enter)">Save question</button>
+    <button class="btn-ghost" onclick={() => save(true)}>Save and add another</button>
+    <button class="btn-primary" onclick={() => save()} title="Save (⌘/Ctrl + Enter)">Save question</button>
   </footer>
 </dialog>
 

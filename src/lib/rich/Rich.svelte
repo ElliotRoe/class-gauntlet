@@ -66,9 +66,10 @@
   {/if}
 {/snippet}
 
-{#if rich?.length === 1 && rich[0].type === 'paragraph'}<span class="rich flow">{@render nodes(rich[0].content)}</span>
-{:else if rich?.length}<span class="rich">{@render nodes(rich)}</span>
-{:else}{text}{/if}
+<!-- Questions are often in another language on purpose: a browser translating them would change the answers. -->
+{#if rich?.length === 1 && rich[0].type === 'paragraph'}<span class="rich flow" translate="no">{@render nodes(rich[0].content)}</span>
+{:else if rich?.length}<span class="rich" translate="no">{@render nodes(rich)}</span>
+{:else}<span translate="no">{text}</span>{/if}
 
 <style>
   .rich {

@@ -8,6 +8,9 @@ import { createPerilSession, PerilEngine } from './game/peril/engine';
 import type { PerilSession, PerilSettings } from './game/peril/types';
 import { buildPerilView, type PerilView } from './game/peril/views';
 import { toBoard, type BoardDraft } from './game/peril/draft';
+import { CastlesEngine, createCastlesSession } from './game/castles/engine';
+import type { CastlesSession, CastlesSettings } from './game/castles/types';
+import { buildCastlesView, type CastlesView } from './game/castles/views';
 import type { Question, Session, Settings } from './game/types';
 import { buildView, type View } from './game/views';
 import { recordOf } from './history/record';
@@ -28,10 +31,10 @@ import { picturesIn } from './rich/text';
 
 const savedKey = 'classgauntlet:host';
 
-type Saved = { session: Session | PerilSession | ClassicSession; kicked: string[] };
+type Saved = { session: Session | PerilSession | ClassicSession | CastlesSession; kicked: string[] };
 
 /** Any Game Mode's rules; they all share joining, leaving and the clock. */
-type RoomEngine = Engine | PerilEngine | ClassicEngine;
+type RoomEngine = Engine | PerilEngine | ClassicEngine | CastlesEngine;
 
 export function savedGame(): Saved | null {
   try {
@@ -74,14 +77,18 @@ class HostRoom {
   perilEngine: PerilEngine | null = null;
   /** Classic's rules, while a Classic Session runs. */
   classicEngine: ClassicEngine | null = null;
+  /** Castles' rules, while a Castles Session runs. */
+  castlesEngine: CastlesEngine | null = null;
   /** A copy of the session for the teacher's screens; replaced on every change. */
   session = $state.raw<Session | null>(null);
   peril = $state.raw<PerilSession | null>(null);
   classic = $state.raw<ClassicSession | null>(null);
+  castles = $state.raw<CastlesSession | null>(null);
   /** The public view, as the projector sees it. */
   view = $state.raw<View | null>(null);
   perilView = $state.raw<PerilView | null>(null);
   classicView = $state.raw<ClassicView | null>(null);
+  castlesView = $state.raw<CastlesView | null>(null);
   status = $state<RoomStatus>('opening');
   problem = $state('');
   /** Last command the teacher tried that was not allowed. */
@@ -95,21 +102,21 @@ class HostRoom {
   #broadcastQueued = false;
 
   get #room(): RoomEngine | null {
-    return this.engine ?? this.perilEngine ?? this.classicEngine;
+    return this.engine ?? this.perilEngine ?? this.classicEngine ?? this.castlesEngine;
   }
 
   /** True while either Game Mode has a room open. */
   get active() {
-    return !!(this.session ?? this.peril ?? this.classic);
+    return !!(this.session ?? this.peril ?? this.classic ?? this.castles);
   }
 
   /** True while a game with no student devices is up. */
   get noDevices() {
-    return !!(this.session ?? this.peril ?? this.classic)?.noDevices;
+    return !!(this.session ?? this.peril ?? this.classic ?? this.castles)?.noDevices;
   }
 
   get joinUrl() {
-    const code = (this.session ?? this.peril ?? this.classic)?.code;
+    const code = (this.session ?? this.peril ?? this.classic ?? this.castles)?.code;
     return code ? joinUrl(location.origin, code) : '';
   }
 
@@ -131,17 +138,58 @@ class HostRoom {
     this.#start(new ClassicEngine(createClassicSession({ code: newRoomCode(), ...input })));
   }
 
+  /** Starts a Castles room with the chosen questions and Teams. */
+  createCastles(input: { title: string; questions: Question[]; teamNames: string[]; settings: Partial<CastlesSettings>; noDevices?: boolean }) {
+    this.#start(new CastlesEngine(createCastlesSession({ code: newRoomCode(), ...input })));
+  }
+
   resume(saved: Saved) {
     const s = saved.session;
-    const engine = s.mode === 'peril' ? new PerilEngine(s) : s.mode === 'classic' ? new ClassicEngine(s) : new Engine(s);
+    const engine =
+      s.mode === 'peril'
+        ? new PerilEngine(s)
+        : s.mode === 'classic'
+          ? new ClassicEngine(s)
+          : s.mode === 'castles'
+            ? new CastlesEngine(s)
+            : new Engine(s);
     for (const id of saved.kicked) engine.kicked.add(id);
     this.#start(engine);
+  }
+
+  /** Set while a dev preview drives the room (see previewCastles): nothing is saved, recorded or sent. */
+  #preview = false;
+
+  /**
+   * Dev only: shows a made-up Castles session on this tab for the /dev/castles
+   * previews: no room on the matchmaking server, no students, and nothing
+   * saved over a real game or added to History. Teacher commands still run.
+   */
+  previewCastles(engine: CastlesEngine) {
+    this.preview(engine);
+  }
+
+  /** Dev only: the same for any Game Mode (the /dev/modes previews of Champion and Peril!). */
+  preview(engine: RoomEngine) {
+    // Production builds drop the body, so the method does nothing there.
+    if (!import.meta.env.DEV) return;
+    this.close();
+    this.#preview = true;
+    if (engine instanceof PerilEngine) this.perilEngine = engine;
+    else if (engine instanceof ClassicEngine) this.classicEngine = engine;
+    else if (engine instanceof CastlesEngine) this.castlesEngine = engine;
+    else this.engine = engine;
+    this.#ticker = window.setInterval(() => this.#tick(), 200);
+    // As if the room were open, so the lobby shows its PIN rather than "Reconnecting…".
+    this.status = engine.session.noDevices ? 'local' : 'open';
+    this.#commit();
   }
 
   #start(engine: RoomEngine) {
     this.close();
     if (engine instanceof PerilEngine) this.perilEngine = engine;
     else if (engine instanceof ClassicEngine) this.classicEngine = engine;
+    else if (engine instanceof CastlesEngine) this.castlesEngine = engine;
     else this.engine = engine;
     this.#reclaimTries = 0;
     this.#ticker = window.setInterval(() => this.#tick(), 200);
@@ -161,7 +209,7 @@ class HostRoom {
   static readonly beats: Partial<Record<string, number>> = { PHASE_A_LOCKED: 2200, ONE_LOCKED: 2600 };
 
   #tick() {
-    const other = this.perilEngine ?? this.classicEngine;
+    const other = this.perilEngine ?? this.classicEngine ?? this.castlesEngine;
     if (other) {
       if (other.tick()) this.#commit();
       return;
@@ -286,6 +334,21 @@ class HostRoom {
       } else if (engine instanceof ClassicEngine) {
         if (message.type === 'classic-answer') result = engine.answer(playerId, Number(message.choice));
         else return;
+      } else if (engine instanceof CastlesEngine) {
+        if (message.type === 'castle-vote') result = engine.answer(playerId, Number(message.choice));
+        else if (message.type === 'castle-target') result = engine.choose(playerId, String(message.target));
+        else if (message.type === 'castle-design' && message.patch && typeof message.patch === 'object') {
+          // The engine checks every value; only plain fields get through to it.
+          const { name, left, middle, right } = message.patch;
+          const part = (value: unknown) => (value && typeof value === 'object' ? (value as Record<string, string>) : undefined);
+          result = engine.customize(playerId, {
+            ...(typeof name === 'string' ? { name } : {}),
+            ...(part(left) ? { left: part(left) } : {}),
+            ...(part(middle) ? { middle: part(middle) } : {}),
+            ...(part(right) ? { right: part(right) } : {}),
+          });
+        } else if (message.type === 'choose-team') result = engine.chooseTeam(playerId, String(message.teamId));
+        else return;
       } else if (message.type === 'answer') result = engine.answer(playerId, message.attemptId, message.choice);
       else if (message.type === 'one-answer') result = engine.oneAnswer(playerId, message.attemptId, message.choice);
       else if (message.type === 'rescue-vote') result = engine.rescueVote(playerId, String(message.playerId));
@@ -323,14 +386,19 @@ class HostRoom {
     } else if (engine instanceof ClassicEngine) {
       this.classic = structuredClone(engine.session);
       this.classicView = buildClassicView(engine.session, { now: Date.now() });
+    } else if (engine instanceof CastlesEngine) {
+      this.castles = structuredClone(engine.session);
+      this.castlesView = buildCastlesView(engine.session, { now: Date.now() });
     } else {
       this.session = structuredClone(engine.session);
       this.view = buildView(engine.session, { now: Date.now(), pauseReason: engine.pauseReason });
     }
-    try {
-      localStorage.setItem(savedKey, JSON.stringify({ session: engine.session, kicked: [...engine.kicked] } satisfies Saved));
-    } catch {
-      /* storage full or blocked: the game still runs */
+    if (!this.#preview) {
+      try {
+        localStorage.setItem(savedKey, JSON.stringify({ session: engine.session, kicked: [...engine.kicked] } satisfies Saved));
+      } catch {
+        /* storage full or blocked: the game still runs */
+      }
     }
     if (this.#broadcastQueued) return;
     this.#broadcastQueued = true;
@@ -363,7 +431,9 @@ class HostRoom {
           ? buildPerilView(engine.session, { now, viewerId: playerId })
           : engine instanceof ClassicEngine
             ? buildClassicView(engine.session, { now, viewerId: playerId })
-            : buildView(engine.session, { now, pauseReason: engine.pauseReason, viewerId: playerId });
+            : engine instanceof CastlesEngine
+              ? buildCastlesView(engine.session, { now, viewerId: playerId })
+              : buildView(engine.session, { now, pauseReason: engine.pauseReason, viewerId: playerId });
       this.#sendPictures(connection, view);
       this.#send(connection, { type: 'view', view });
     }
@@ -396,6 +466,15 @@ class HostRoom {
     return result.ok;
   }
 
+  /** Runs a Castles teacher command, the same way. */
+  runCastles(command: (engine: CastlesEngine) => Result): boolean {
+    if (!this.castlesEngine) return false;
+    const result = command(this.castlesEngine);
+    this.notice = result.ok ? '' : result.message;
+    if (result.ok) this.#commit();
+    return result.ok;
+  }
+
   /** Deals the Peril! board the teacher built and starts playing it. */
   dealPeril(draft: BoardDraft): boolean {
     const board = toBoard(draft, $state.snapshot(library.sorted), {
@@ -410,7 +489,10 @@ class HostRoom {
   }
 
   #runAny(command: (engine: RoomEngine) => Result): boolean {
-    return this.perilEngine ? this.runPeril(command) : this.classicEngine ? this.runClassic(command) : this.run(command);
+    if (this.perilEngine) return this.runPeril(command);
+    if (this.classicEngine) return this.runClassic(command);
+    if (this.castlesEngine) return this.runCastles(command);
+    return this.run(command);
   }
 
   kick(playerId: string) {
@@ -424,9 +506,14 @@ class HostRoom {
 
   /** Ends the room for good and lets the matchmaking server forget it. */
   finish() {
+    if (this.#preview) {
+      this.#runAny((engine) => engine.endSession());
+      return;
+    }
     const session = this.#room?.session;
-    // Classic with no student devices has nobody to place; Peril!'s Teams there have no members.
-    const placed = session?.players.length || (session?.mode === 'peril' && session.noDevices && session.phase !== 'LOBBY');
+    // Classic with no student devices has nobody to place; Peril!'s and Castles' Teams there have no members.
+    const placed =
+      session?.players.length || ((session?.mode === 'peril' || session?.mode === 'castles') && session.noDevices && session.phase !== 'LOBBY');
     if (session && placed) gameHistory.add(recordOf(structuredClone(session), Date.now()));
     this.#runAny((engine) => engine.endSession());
     // Give the final standings a moment to reach every screen, then hang up.
@@ -448,15 +535,19 @@ class HostRoom {
 
   close() {
     this.#hangUp();
+    this.#preview = false;
     this.engine = null;
     this.perilEngine = null;
     this.classicEngine = null;
+    this.castlesEngine = null;
     this.session = null;
     this.view = null;
     this.peril = null;
     this.perilView = null;
     this.classic = null;
     this.classicView = null;
+    this.castles = null;
+    this.castlesView = null;
   }
 }
 

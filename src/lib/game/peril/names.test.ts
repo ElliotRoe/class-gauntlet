@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { teamName, teamNames } from './names';
+import { nicknameProblem } from '../engine';
+import { studentName, teamName, teamNames } from './names';
 
 test('team names are two words, and never repeat within a game', () => {
   let seed = 11;
@@ -11,4 +12,18 @@ test('team names are two words, and never repeat within a game', () => {
     const another = teamName(names, random);
     expect(names).not.toContain(another);
   }
+});
+
+test('a random student nickname is two words, one of a kind, and passes the nickname rules', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const taken: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const name = studentName(taken, random);
+    expect(name).toMatch(/^\p{Lu}\p{L}+ \p{Lu}\p{L}+$/u);
+    expect(name).not.toMatch(/(Wolves|Pegasi|Foxes|ss)$/);
+    expect(nicknameProblem(name, taken)).toBeNull();
+    taken.push(name);
+  }
+  expect(studentName([], () => 0)).toBe('Bold Bard');
 });

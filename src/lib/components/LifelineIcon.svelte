@@ -1,14 +1,23 @@
 <script lang="ts">
-  // Poll the Class (a tally), Ask Two (two speech bubbles), Go with the Class (a banner).
+  // Poll the Class (a tally), Ask Two (two speech bubbles), Go with the Class (a banner):
+  // 12×12 pixel sprites at a whole-pixel scale (2× at the usual 20–24 px), centred in a `size` px box.
+  import Sprite from '../art/Sprite.svelte';
+  import { deviceRatio, snapScale } from '../art/shared/pixel.svelte';
+
   let { help, size = 24 }: { help: 'poll' | 'ask' | 'trust'; size?: number } = $props();
+  const dpr = deviceRatio();
+  // Never under 2×: a 12 px icon is too small to read.
+  const scale = $derived(snapScale(Math.max(2, size / 12), dpr.value, 2));
 </script>
 
-<svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  {#if help === 'poll'}
-    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-  {:else if help === 'ask'}
-    <path d="M3 5h10v7H7l-4 3z" /><path d="M17 9h4v8l-3-2h-6v-3" />
-  {:else}
-    <path d="M5 21V3" /><path d="M5 4h13l-3 4 3 4H5" />
-  {/if}
-</svg>
+<span class="icon" style="width: {Math.max(size, 12 * scale)}px; height: {Math.max(size, 12 * scale)}px" aria-hidden="true">
+  <Sprite name="lifeline-{help}" {scale} />
+</span>
+
+<style>
+  .icon {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+  }
+</style>

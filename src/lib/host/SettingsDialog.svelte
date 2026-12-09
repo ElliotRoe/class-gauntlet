@@ -5,10 +5,12 @@
 
   let dialog: HTMLDialogElement;
   let timerSeconds = $state(20);
+  let noTimeLimit = $state(false);
   let strikes = $state(2);
   let questionsPerGame = $state(12);
   let momentumEnabled = $state(false);
   let shuffleQuestions = $state(false);
+  let shuffleAnswers = $state(true);
   let rescues = $state(true);
   let rescueStreak = $state(3);
   let championPick = $state<'spotlight' | 'teacher'>('spotlight');
@@ -19,6 +21,8 @@
     const s = host.session?.settings;
     if (s) {
       ({ timerSeconds, strikes, questionsPerGame, momentumEnabled, shuffleQuestions, championPick, championsOnce } = s);
+      shuffleAnswers = s.shuffleAnswers ?? false;
+      noTimeLimit = !!s.noTimeLimit;
       rescues = s.rescueStreak > 0;
       rescueStreak = s.rescueStreak > 0 ? s.rescueStreak : 3;
     }
@@ -29,10 +33,12 @@
     event.preventDefault();
     const rules = {
       timerSeconds,
+      noTimeLimit,
       strikes,
       questionsPerGame,
       momentumEnabled,
       shuffleQuestions,
+      shuffleAnswers,
       rescueStreak: rescues ? rescueStreak : 0,
       championPick,
       championsOnce,
@@ -48,7 +54,11 @@
   <form onsubmit={save}>
     <h2 id="settings-title">Rules of the joust</h2>
     <label class="field">Seconds to answer
-      <input type="number" min="5" max="120" bind:value={timerSeconds} />
+      <input type="number" min="5" max="600" bind:value={timerSeconds} disabled={noTimeLimit} />
+    </label>
+    <label class="check">
+      <input type="checkbox" bind:checked={noTimeLimit} />
+      <span><strong>No time limit</strong>: questions stay open until you lock the answers</span>
     </label>
     <label class="field">Chances for the champion
       <input type="number" min="1" max="5" bind:value={strikes} />
@@ -59,6 +69,7 @@
       <small>Each new champion gets the next questions in the set.</small>
     </label>
     <label class="check"><input type="checkbox" bind:checked={shuffleQuestions} /> Shuffle the questions</label>
+    <label class="check"><input type="checkbox" bind:checked={shuffleAnswers} /> Shuffle the answers</label>
     <label class="check">
       <input type="checkbox" bind:checked={momentumEnabled} />
       <span><strong>On a Roll</strong>: quick answers without a lifeline win the champion a chance back (once a round)</span>

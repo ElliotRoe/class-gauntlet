@@ -1,3 +1,5 @@
+import { rankCastles } from '../game/castles/engine';
+import type { CastlesSession } from '../game/castles/types';
 import { reportOf } from '../game/classic/engine';
 import type { ClassicSession } from '../game/classic/types';
 import { standings } from '../game/engine';
@@ -11,19 +13,19 @@ import type { Session } from '../game/types';
  */
 export type GameRecord = {
   id: string;
-  mode: 'champion' | 'peril' | 'classic';
+  mode: 'champion' | 'peril' | 'classic' | 'castles';
   title: string;
   startedAt: number;
   endedAt: number;
   /** Played with no student devices. Absent in records from before it existed. */
   noDevices?: boolean;
-  /** Empty unless the game was played in Teams. */
+  /** Empty unless the game was played in Teams. In Castles, a Team's points are the Bricks its Castle had left. */
   teams: { name: string; rank: number; points: number }[];
   /** In Teams, a student's rank and points are their Team's. In unscored Classic, points are right answers. */
   players: { nickname: string; rank: number; points: number; team: string | null }[];
 };
 
-export function recordOf(session: Session | PerilSession | ClassicSession, endedAt: number): GameRecord {
+export function recordOf(session: Session | PerilSession | ClassicSession | CastlesSession, endedAt: number): GameRecord {
   const base = {
     id: `${session.code}-${session.createdAt}`,
     startedAt: session.createdAt,
@@ -39,6 +41,18 @@ export function recordOf(session: Session | PerilSession | ClassicSession, ended
       title: session.title,
       teams: [],
       players: rows.map((row) => ({ ...row, rank: rows.findIndex((r) => r.points === row.points) + 1, team: null })),
+    };
+  }
+  if (session.mode === 'castles') {
+    const rows = rankCastles(session).map((row) => ({ ...row, name: session.teams.find((t) => t.id === row.teamId)!.name }));
+    return {
+      ...base,
+      mode: 'castles',
+      title: session.title,
+      teams: rows.map(({ name, rank, bricksLeft }) => ({ name, rank, points: bricksLeft })),
+      players: rows.flatMap((row) =>
+        session.players.filter((p) => p.teamId === row.teamId).map((p) => ({ nickname: p.nickname, rank: row.rank, points: row.bricksLeft, team: row.name })),
+      ),
     };
   }
   if (session.mode !== 'peril') {

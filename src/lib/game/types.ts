@@ -51,6 +51,8 @@ export type Help = 'poll' | 'ask' | 'trust';
 export type Settings = {
   /** How long the class has to answer (Phase A). */
   timerSeconds: number;
+  /** Questions open with no deadline, and the teacher locks the answers. Absent (off) in games saved before it existed. */
+  noTimeLimit?: boolean;
   /** Wrong answers The One can survive. */
   strikes: number;
   questionsPerGame: number;
@@ -58,6 +60,8 @@ export type Settings = {
   momentumEnabled: boolean;
   momentumThreshold: number;
   shuffleQuestions: boolean;
+  /** Each question's choices in a new order every time it's asked. Absent (off) in games saved before it existed. */
+  shuffleAnswers: boolean;
   survivalDrip: number;
   bankPerElimination: number;
   jackpotMultiplier: number;
@@ -86,11 +90,13 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = {
   timerSeconds: 20,
+  noTimeLimit: false,
   strikes: 2,
   questionsPerGame: 12,
   momentumEnabled: false,
   momentumThreshold: 4,
   shuffleQuestions: false,
+  shuffleAnswers: true,
   survivalDrip: 10,
   bankPerElimination: 20,
   jackpotMultiplier: 1.5,
@@ -214,8 +220,10 @@ export type GameResult = {
 export type Game = {
   ordinal: number;
   oneId: string;
-  /** Positions in the session deck this game uses. */
+  /** Positions in the session deck of the questions this round has drawn, one as each is asked. */
   deck: number[];
+  /** How many questions the round lasts. Absent in older saves, which drew them all at the start. */
+  size?: number;
   offset: number;
   strikes: number;
   bank: number;

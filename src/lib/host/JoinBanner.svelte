@@ -5,7 +5,7 @@
   import { host } from '../host.svelte';
   import { spacedCode } from '../protocol';
 
-  const code = $derived((host.session ?? host.peril ?? host.classic)?.code ?? '');
+  const code = $derived((host.session ?? host.peril ?? host.classic ?? host.castles)?.code ?? '');
   const site = $derived(host.joinUrl.replace(/^https?:\/\//, '').replace(/\/join.*/, ''));
 </script>
 

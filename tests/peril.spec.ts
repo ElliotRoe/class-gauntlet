@@ -58,7 +58,7 @@ test('Peril! in Teams: set up, join, pick a tile, buzz, vote, score, standings',
   await teacher.getByRole('button', { name: 'Arm buzzers' }).click();
   await ana.getByRole('button', { name: 'BUZZ!' }).click();
   await expect(ben.getByRole('heading', { name: 'Iron Wyverns are answering' })).toBeVisible();
-  await ana.getByRole('button', { name: 'A: 8' }).click();
+  await ana.getByRole('button', { name: /^[A-D]: 8$/ }).click();
   await expect(teacher.getByText('Iron Wyverns got it: +100')).toBeVisible();
   await expect(ana.getByRole('heading', { name: 'Got it!' })).toBeVisible();
 
@@ -71,4 +71,6 @@ test('Peril! in Teams: set up, join, pick a tile, buzz, vote, score, standings',
   await expect(teacher.locator('.standings > li').first()).toContainText('Iron Wyverns');
   await expect(teacher.locator('.standings > li').first()).toContainText('100');
   await expect(ana.getByText('#1')).toBeVisible();
+  await teacher.getByRole('link', { name: 'Back to games' }).click();
+  await expect(teacher).toHaveURL(/\/games$/);
 });

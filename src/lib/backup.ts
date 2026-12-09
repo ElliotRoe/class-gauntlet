@@ -14,6 +14,8 @@ const keys = {
   perilSetup: 'classgauntlet:peril-setup',
   classicRules: 'classgauntlet:classic-rules',
   classicDeck: 'classgauntlet:classic-deck',
+  castlesRules: 'classgauntlet:castles-rules',
+  castlesSetup: 'classgauntlet:castles-setup',
   noDevices: 'classgauntlet:no-devices',
 } as const;
 

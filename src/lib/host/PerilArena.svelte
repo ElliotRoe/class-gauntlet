@@ -7,6 +7,11 @@
   import Rich from '../rich/Rich.svelte';
   import AnswerBlock from '../components/AnswerBlock.svelte';
   import TimerRing from '../components/TimerRing.svelte';
+  import TroveChest from '../components/art/TroveChest.svelte';
+  import PixelConfetti from '../components/PixelConfetti.svelte';
+  import PixelPodium from '../components/PixelPodium.svelte';
+  import MoreTime from './MoreTime.svelte';
+  import MusicButton from './MusicButton.svelte';
   import { emptyDraft, onBoard } from '../game/peril/draft';
   import { host } from '../host.svelte';
   import { choiceOf, hostKey } from './keys';
@@ -77,6 +82,8 @@
 </script>
 
 <svelte:window {onkeydown} />
+<!-- Confetti once the game ends. -->
+<PixelConfetti fire={v.phase === 'ENDED' ? 1 : 0} />
 
 <div class="arena">
   <header class="top">
@@ -89,6 +96,7 @@
         </li>
       {/each}
     </ol>
+    <MusicButton />
     {#if v.phase !== 'ENDED'}<button class="quiet" onclick={() => host.finish()}>End game</button
       >{/if}
   </header>
@@ -125,15 +133,16 @@
             ? 'Treasure Trove!'
             : open.value}</span
         >
-        {#if running}<TimerRing
-            deadline={s.open?.deadline ?? null}
-            totalMs={clockMs}
-            size={96}
-          />{/if}
+        {#if running}<span class="clock"
+            ><TimerRing deadline={s.open?.deadline ?? null} totalMs={clockMs} size={96} /><MoreTime
+              onextend={(seconds) => host.runPeril((e) => e.extendTime(seconds))}
+            /></span
+          >{/if}
       </div>
 
       {#if v.phase === 'WAGERING' && v.noDevices}
-        <h1 class="prompt">💰 Treasure Trove!</h1>
+        <div class="trove-chest"><TroveChest scale={3} /></div>
+        <h1 class="prompt">Treasure Trove!</h1>
         <p class="status"><strong>{open.answering}</strong>, how much will you wager? (up to {maxWager})</p>
         <div class="team-picks">
           {#each wagers as amount (amount)}
@@ -145,14 +154,15 @@
           <button class="go">Wager</button>
         </form>
       {:else if v.phase === 'WAGERING'}
-        <h1 class="prompt">💰 Treasure Trove!</h1>
+        <div class="trove-chest"><TroveChest scale={3} /></div>
+        <h1 class="prompt">Treasure Trove!</h1>
         <p class="status">
           {open.answering}
           {v.solo ? 'is' : 'are'} setting a wager… {v.solo ? '' : `${open.wagered}/${open.voters}`}
         </p>
       {:else}
         <h1 class="prompt"><Rich rich={open.rich?.prompt} text={open.prompt ?? ''} /></h1>
-        <div class="choices">
+        <div class="choices" class:three={open.choices?.length === 3}>
           {#each open.choices ?? [] as text, i (i)}
             <AnswerBlock
               index={i}
@@ -227,6 +237,9 @@
     <h1 class="big-title">
       {v.phase === 'ENDED' ? 'Champions of the realm' : 'The board is cleared'}
     </h1>
+    {#if v.phase === 'ENDED'}
+      <div class="podium"><PixelPodium places={v.standings.slice(0, 3).map((row) => ({ name: row.name, points: row.points }))} maxScale={5} /></div>
+    {/if}
     <ol class="standings">
       {#each v.standings as row (row.name)}
         <li>
@@ -254,6 +267,10 @@
         <button class="go" onclick={() => (building = true)}>Play another board</button>
         <button class="quiet" onclick={() => rules.open()}>Rules</button>
         <button class="quiet" onclick={() => host.finish()}>End game</button>
+      </div>
+    {:else}
+      <div class="actions">
+        <a class="go" href="/games" onclick={() => host.close()}>Back to games</a>
       </div>
     {/if}
   {/if}
@@ -386,6 +403,11 @@
     width: 100%;
     margin: 0 auto;
   }
+  .clock {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
   .head {
     display: flex;
     justify-content: space-between;
@@ -399,6 +421,9 @@
   .trove .worth {
     color: #ffd76a;
   }
+  .trove-chest {
+    display: flex;
+  }
   .prompt {
     --picture-max: 38vh;
     font-family: var(--serif);
@@ -409,6 +434,9 @@
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 0.75rem;
+  }
+  .choices.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .status {
     font-size: 1.4rem;
@@ -465,6 +493,9 @@
     justify-content: center;
     gap: 1rem;
   }
+  a.go {
+    text-decoration: none;
+  }
   .go {
     font: inherit;
     font-weight: 800;
@@ -476,6 +507,11 @@
     color: var(--ink);
     cursor: pointer;
     box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.18);
+  }
+  .podium {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 1rem;
   }
   .big-title {
     font-family: var(--display);
@@ -547,7 +583,8 @@
     flex: 1;
   }
   @media (max-width: 40rem) {
-    .choices {
+    .choices,
+    .choices.three {
       grid-template-columns: 1fr;
     }
   }

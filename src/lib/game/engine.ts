@@ -1,7 +1,9 @@
+import { withShuffledChoices } from './choices';
 import { momentumWindowMs, scoreNoDevicesReveal, scoreReveal, scoreSkippedLast } from './scoring';
 import {
   DEFAULT_SETTINGS,
   type Attempt,
+  type Game,
   type Help,
   type Player,
   type Question,
@@ -67,6 +69,9 @@ export function nicknameProblem(display: string, taken: Iterable<string>): strin
   return null;
 }
 
+/** How many questions a round lasts. Games saved before questions were drawn one at a time dealt them all at the start. */
+export const roundLength = (game: Game): number => game.size ?? game.deck.length;
+
 function shuffled(length: number, random: () => number): number[] {
   const order = Array.from({ length }, (_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
@@ -113,10 +118,12 @@ export type PauseReason = 'teacher' | 'one_disconnected';
 /** The rules a teacher sets while hosting Champion, and this browser remembers. */
 export type ChampionRule =
   | 'timerSeconds'
+  | 'noTimeLimit'
   | 'strikes'
   | 'questionsPerGame'
   | 'momentumEnabled'
   | 'shuffleQuestions'
+  | 'shuffleAnswers'
   | 'rescueStreak'
   | 'championPick'
   | 'championsOnce';
@@ -233,8 +240,8 @@ export class Engine {
     patch: Partial<Pick<Settings, ChampionRule>>,
   ): Result {
     const next = { ...this.session.settings, ...patch };
-    if (!Number.isInteger(next.timerSeconds) || next.timerSeconds < 5 || next.timerSeconds > 120)
-      return no('Timer must be 5 to 120 seconds.');
+    if (!Number.isInteger(next.timerSeconds) || next.timerSeconds < 5 || next.timerSeconds > 600)
+      return no('Timer must be 5 to 600 seconds.');
     if (!Number.isInteger(next.strikes) || next.strikes < 1 || next.strikes > 5)
       return no('Strikes must be 1 to 5.');
     if (!Number.isInteger(next.questionsPerGame) || next.questionsPerGame < 1 || next.questionsPerGame > 50)
@@ -341,16 +348,8 @@ export class Engine {
 
   private beginGame(one: Player): Result {
     const s = this.session;
+    // Questions are drawn as they are asked, so a round that ends early leaves the rest for the next one.
     const size = Math.min(s.settings.questionsPerGame, s.questions.length);
-    const deck: number[] = [];
-    for (let i = 0; i < size; i++) {
-      if (s.deckPos >= s.order.length) {
-        // Out of questions: go round the deck again, reshuffled if asked.
-        s.order = s.settings.shuffleQuestions ? shuffled(s.questions.length, this.clock.random) : s.order;
-        s.deckPos = 0;
-      }
-      deck.push(s.order[s.deckPos++]);
-    }
     for (const p of s.players) {
       p.role = p.id === one.id ? 'one' : 'mob';
       p.streak = 0;
@@ -359,7 +358,8 @@ export class Engine {
     s.game = {
       ordinal: (s.game?.ordinal ?? 0) + 1,
       oneId: one.id,
-      deck,
+      deck: [],
+      size,
       offset: 0,
       strikes: s.settings.strikes,
       bank: 0,
@@ -379,15 +379,28 @@ export class Engine {
     return this.changed();
   }
 
+  /** The next question in the session's deck, going round again (reshuffled if asked) once every question has been asked. */
+  private draw(): number {
+    const s = this.session;
+    if (s.deckPos >= s.order.length) {
+      s.order = s.settings.shuffleQuestions ? shuffled(s.questions.length, this.clock.random) : s.order;
+      s.deckPos = 0;
+    }
+    return s.order[s.deckPos++];
+  }
+
   /** Opens the next question to everyone except The One. */
   openQuestion(): Result {
     const s = this.session;
     const game = s.game;
     if (!game || (s.phase !== 'BETWEEN' && s.phase !== 'REVEAL' && s.phase !== 'RESCUE')) return no('There is no question to open right now.');
     if (game.result) return no('This game is over.');
+    if (game.offset >= roundLength(game)) return no('No question is ready.');
+    if (game.deck.length <= game.offset) game.deck.push(this.draw());
     const position = game.deck[game.offset];
-    const question = position === undefined ? undefined : s.questions[position];
-    if (!question) return no('No question is ready.');
+    const dealt = position === undefined ? undefined : s.questions[position];
+    if (!dealt) return no('No question is ready.');
+    const question = s.settings.shuffleAnswers ? withShuffledChoices(dealt, this.clock.random) : dealt;
     const now = this.clock.now();
     const eligible = s.players.filter((p) => p.role !== 'one' && p.connected).map((p) => p.id);
     game.active = {
@@ -396,7 +409,7 @@ export class Engine {
       question,
       startedAt: now,
       // With no student devices the clock starts once the class sees the question.
-      deadline: s.noDevices ? null : now + s.settings.timerSeconds * 1000,
+      deadline: s.noDevices || s.settings.noTimeLimit ? null : now + s.settings.timerSeconds * 1000,
       ...(s.noDevices ? { classShown: false } : {}),
       pausedRemainingMs: null,
       pausedAt: null,
@@ -437,8 +450,9 @@ export class Engine {
     const now = this.clock.now();
     active.classShown = true;
     active.startedAt = now;
-    active.deadline = s.paused ? null : now + s.settings.timerSeconds * 1000;
-    active.pausedRemainingMs = s.paused ? s.settings.timerSeconds * 1000 : null;
+    const limitMs = s.settings.noTimeLimit ? null : s.settings.timerSeconds * 1000;
+    active.deadline = s.paused || limitMs === null ? null : now + limitMs;
+    active.pausedRemainingMs = s.paused ? limitMs : null;
     return this.changed();
   }
 
@@ -483,7 +497,7 @@ export class Engine {
     game.reveal = null;
     s.paused = false;
     this.pauseReason = null;
-    if (game.offset < game.deck.length) {
+    if (game.offset < roundLength(game)) {
       s.phase = 'BETWEEN';
       return this.openQuestion();
     }
@@ -663,7 +677,7 @@ export class Engine {
       strikes: game.strikes,
       bank: game.bank,
       questionNumber: active.index,
-      deckSize: game.deck.length,
+      deckSize: roundLength(game),
       settings: s.settings,
     };
     const scored = s.noDevices
@@ -804,6 +818,18 @@ export class Engine {
     if (s.phase !== 'RESCUE' || !s.game) return no('There’s no Rescue vote open.');
     s.game.rescue = null;
     return this.openQuestion();
+  }
+
+  /** Adds time to the class's answers on the open question (or to what's left of it while paused); the rule stays as it is. */
+  extendTime(seconds: number): Result {
+    const s = this.session;
+    const active = s.game?.active;
+    if (!Number.isFinite(seconds) || seconds <= 0) return no('Add some seconds.');
+    if (s.phase !== 'PHASE_A' || !active) return no('The class isn’t answering right now.');
+    if (active.pausedRemainingMs !== null) active.pausedRemainingMs += seconds * 1000;
+    else if (active.deadline !== null) active.deadline = Math.max(active.deadline, this.clock.now()) + seconds * 1000;
+    else return no('No clock is running.');
+    return this.changed();
   }
 
   pause(reason: PauseReason = 'teacher'): Result {

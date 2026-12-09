@@ -49,7 +49,7 @@ function unplayable(q: BankQuestion): string | null {
   if (q.type !== 'multiple-choice') return `it is ${typeNames[q.type]}, and Class Gauntlet plays only multiple choice with one right answer.`;
   if (q.choices.length < 2 || q.choices.length > 4) return `it has ${q.choices.length} answer choices, and Class Gauntlet plays 2 to 4.`;
   if (q.choices.some((c) => !hasContent(c.content))) return 'an answer choice is blank.';
-  const keys = q.choices.map((c) => (isPlain(c.content) ? plainText(c.content).trim().toLowerCase() : JSON.stringify(c.content)));
+  const keys = q.choices.map((c) => (isPlain(c.content) ? plainText(c.content).trim() : JSON.stringify(c.content)));
   if (new Set(keys).size !== keys.length) return 'two answer choices are the same.';
   return null;
 }

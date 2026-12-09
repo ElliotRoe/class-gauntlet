@@ -1,4 +1,5 @@
 import { MAX_PLAYERS, nicknameProblem, normalizeNickname, randomId, type Clock, type Result } from '../engine';
+import { withShuffledChoices } from '../choices';
 import type { Question } from '../types';
 import {
   DEFAULT_CLASSIC_SETTINGS,
@@ -33,13 +34,8 @@ export function createClassicSession(input: {
 }): ClassicSession {
   const clock = input.clock ?? systemClock;
   const settings = { ...DEFAULT_CLASSIC_SETTINGS, ...input.settings };
+  // Shuffled when the game starts, so the rule can still change in the lobby.
   const questions = input.questions.map((q) => ({ ...q, choices: [...q.choices] }));
-  if (settings.shuffleQuestions) {
-    for (let i = questions.length - 1; i > 0; i--) {
-      const j = Math.floor(clock.random() * (i + 1));
-      [questions[i], questions[j]] = [questions[j], questions[i]];
-    }
-  }
   return {
     mode: 'classic',
     version: 1,
@@ -136,9 +132,15 @@ export class ClassicEngine {
     return this.changed();
   }
 
-  updateSettings(settings: Partial<Omit<ClassicSettings, 'shuffleQuestions'>>): Result {
-    if (this.session.phase !== 'LOBBY') return no('Change the rules before the game starts.');
-    this.session.settings = { ...this.session.settings, ...settings };
+  /**
+   * The rules can change at any time. A new timer starts with the next
+   * question, and shuffling only reorders the questions before the first one.
+   */
+  updateSettings(settings: Partial<ClassicSettings>): Result {
+    const next = { ...this.session.settings, ...settings };
+    if (!Number.isInteger(next.timerSeconds) || next.timerSeconds < 5 || next.timerSeconds > 600)
+      return no('Timer must be 5 to 600 seconds.');
+    this.session.settings = next;
     return this.changed();
   }
 
@@ -149,6 +151,13 @@ export class ClassicEngine {
     if (s.phase !== 'LOBBY') return no('The game has already started.');
     if (!s.questions.length) return no('There are no questions.');
     if (!s.players.length && !s.noDevices) return no('Wait for a student to join.');
+    if (s.settings.shuffleQuestions) {
+      const q = s.questions;
+      for (let i = q.length - 1; i > 0; i--) {
+        const j = Math.floor(this.clock.random() * (i + 1));
+        [q[i], q[j]] = [q[j], q[i]];
+      }
+    }
     return this.open(0);
   }
 
@@ -156,8 +165,10 @@ export class ClassicEngine {
     const s = this.session;
     s.index = index;
     s.answers[index] = [];
+    // The session holds its own copy of each question, so the shuffled choices are what the views and the Report read.
+    if (s.settings.shuffleAnswers) s.questions[index] = withShuffledChoices(s.questions[index], this.clock.random);
     s.openedAt = this.clock.now();
-    s.deadline = s.openedAt + s.settings.timerSeconds * 1000;
+    s.deadline = s.settings.noTimeLimit ? null : s.openedAt + s.settings.timerSeconds * 1000;
     s.phase = 'QUESTION';
     return this.changed();
   }
@@ -173,9 +184,11 @@ export class ClassicEngine {
     const ms = this.clock.now() - (s.openedAt ?? this.clock.now());
     answers.push({ playerId, choice, ms });
     // With scoring on, a right answer earns 1000 at once, falling to 500 as time runs out.
+    // With no time limit there's no clock to race, so every right answer earns 1000.
     if (s.settings.scoring && choice === question.correct) {
-      const limit = s.settings.timerSeconds * 1000;
-      this.player(playerId)!.points += Math.round(1000 - 500 * Math.min(1, ms / limit));
+      // This question's own time, in case the timer changed while it was open.
+      const limit = s.deadline === null || s.openedAt === null ? null : s.deadline - s.openedAt;
+      this.player(playerId)!.points += limit ? Math.round(1000 - 500 * Math.min(1, ms / limit)) : 1000;
     }
     this.closeIfAllIn();
     return this.changed();
@@ -186,6 +199,15 @@ export class ClassicEngine {
     const s = this.session;
     const answered = new Set(s.answers[s.index].map((a) => a.playerId));
     if (s.players.filter((p) => p.connected).every((p) => answered.has(p.id))) this.reveal();
+  }
+
+  /** Adds time to the open question's clock; the rule stays as it is. */
+  extendTime(seconds: number): Result {
+    const s = this.session;
+    if (!Number.isFinite(seconds) || seconds <= 0) return no('Add some seconds.');
+    if (s.phase !== 'QUESTION' || s.deadline === null) return no('No clock is running.');
+    s.deadline = Math.max(s.deadline, this.clock.now()) + seconds * 1000;
+    return this.changed();
   }
 
   /** Locks the answers early, from the teacher's screen. */

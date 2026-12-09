@@ -394,7 +394,7 @@ function unplayable(q: FileQuestion): string | null {
 /** Why a question's answers can't be played, once they're Rich Text. */
 function unplayableChoices(choices: RichText[]): string | null {
   if (choices.some((c) => !hasContent(c))) return 'an answer choice is blank.';
-  const keys = choices.map((c) => (isPlain(c) ? plainOf(c).toLowerCase() : JSON.stringify(c)));
+  const keys = choices.map((c) => (isPlain(c) ? plainOf(c) : JSON.stringify(c)));
   if (new Set(keys).size !== keys.length) return 'two answer choices are the same.';
   return null;
 }

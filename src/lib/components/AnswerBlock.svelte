@@ -46,7 +46,7 @@
   {#if count !== null}
     <span class="bar" style="height: {total ? Math.max(6, (100 * count) / total) : 6}%" aria-hidden="true"></span>
   {/if}
-  <span class="mark"><Shape {index} size={big ? 40 : 30} /></span>
+  <span class="mark"><Shape {index} size={big ? 48 : 32} /><span class="letter" aria-hidden="true">{letter}</span></span>
   <span class="text"><Rich {rich} {text} /></span>
   {#if state === 'correct'}<span class="tick" aria-label="right answer">✓</span>{/if}
   {#if state === 'wrong'}<span class="tick" aria-label="not the answer">✗</span>{/if}
@@ -104,11 +104,54 @@
   .big .text {
     font-size: clamp(1.4rem, 2.6vw, 2.4rem);
   }
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: none;
+  }
+  .letter {
+    font-family: var(--serif);
+    font-weight: 800;
+    font-size: 1.3rem;
+    line-height: 1;
+    text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+  }
+  .big .letter {
+    font-size: 1.7rem;
+  }
   .mark,
   .tick,
   .count,
   .tag {
     position: relative;
+  }
+  /* A narrow block (a phone's 2×2 pad) stacks: the shape and letter on top, the answer
+     across the full width below, so short answers like −20 never break between characters. */
+  .block {
+    container-type: inline-size;
+    flex-wrap: wrap;
+    align-content: center;
+  }
+  @container (max-width: 15rem) {
+    .mark,
+    .text {
+      flex-basis: 100%;
+      justify-content: center;
+      text-align: center;
+    }
+    .block .text {
+      overflow-wrap: break-word;
+      font-size: min(2.6rem, 22cqi);
+    }
+    .block .tick.tick,
+    .block .count.count {
+      position: absolute;
+      bottom: 0.5rem;
+      right: 0.6rem;
+      min-width: 0;
+      font-size: 1.4rem;
+    }
   }
   .tick {
     font-size: 1.8rem;

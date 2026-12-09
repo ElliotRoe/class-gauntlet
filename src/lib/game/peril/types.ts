@@ -36,6 +36,8 @@ export type PerilSettings = {
   answerSeconds: number;
   voteSeconds: number;
   wagerSeconds: number;
+  /** Each Tile's choices in a new order when it's picked. Absent (off) in games saved before it existed. */
+  shuffleAnswers: boolean;
 };
 
 export const DEFAULT_PERIL_SETTINGS: PerilSettings = {
@@ -46,6 +48,7 @@ export const DEFAULT_PERIL_SETTINGS: PerilSettings = {
   answerSeconds: 10,
   voteSeconds: 15,
   wagerSeconds: 15,
+  shuffleAnswers: true,
 };
 
 export type PerilPlayer = {
@@ -86,6 +89,9 @@ export type PerilPhase =
 
 export type Vote = { playerId: string; choice: number; at: number };
 
+/** How long answers are ignored after a Buzz, so the tap that buzzed can't also land on an answer. */
+export const BUZZ_GRACE_MS = 800;
+
 export type OpenTile = {
   column: number;
   row: number;
@@ -101,6 +107,8 @@ export type OpenTile = {
   wager: number | null;
   /** When the current step (buzzing, answering, wagering) runs out. */
   deadline: number | null;
+  /** When the last Buzz on a Student Device landed; answers wait a moment after it. Absent in games saved before it existed. */
+  buzzedAt?: number | null;
   result: null | {
     /** null when nobody answered. */
     contender: string | null;

@@ -7,7 +7,7 @@
     return () => clearInterval(timer);
   });
   const left = $derived(deadline === null ? 0 : Math.max(0, deadline - now));
-  const fraction = $derived(totalMs > 0 ? left / totalMs : 0);
+  const fraction = $derived(totalMs > 0 ? Math.min(1, left / totalMs) : 0);
   const r = 44;
   const circumference = 2 * Math.PI * r;
 </script>
@@ -17,7 +17,8 @@
     <circle cx="50" cy="50" r={r} class="track" />
     <circle cx="50" cy="50" r={r} class="fill" stroke-dasharray={circumference} stroke-dashoffset={circumference * (1 - fraction)} />
   </svg>
-  <span>{paused ? '❚❚' : Math.ceil(left / 1000)}</span>
+  <!-- The number scales with the ring, a little smaller once it has three digits (timers go up to 600 seconds). -->
+  <span style="font-size: {size * (Math.ceil(left / 1000) >= 100 ? 0.28 : 0.36)}px">{paused ? '❚❚' : Math.ceil(left / 1000)}</span>
 </div>
 
 <style>
@@ -48,7 +49,6 @@
   }
   span {
     font-family: var(--display);
-    font-size: 3.4rem;
     color: var(--paper);
     line-height: 1;
   }

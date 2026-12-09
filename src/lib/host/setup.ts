@@ -1,3 +1,4 @@
+import { DEFAULT_CASTLES_SETTINGS, type CastlesSettings } from '../game/castles/types';
 import { DEFAULT_CLASSIC_SETTINGS, type ClassicSettings } from '../game/classic/types';
 import { emptyDraft, type BoardDraft } from '../game/peril/draft';
 import { DEFAULT_PERIL_SETTINGS, type PerilSettings } from '../game/peril/types';
@@ -12,7 +13,10 @@ import { DEFAULT_SETTINGS, type Settings } from '../game/types';
 
 export type ChampionRules = Pick<Settings, ChampionRule>;
 export type PerilRules = Omit<PerilSettings, 'teams'>;
-export type PerilSetup = { draft: BoardDraft; solo: boolean; teamCount: number };
+export type PerilSetup = { draft: BoardDraft; solo: boolean; teamCount: number; assign: 'auto' | 'manual' };
+export type CastlesRules = Omit<CastlesSettings, 'assign'>;
+/** How Castles was last set up: its questions (by id), how many Teams, and whether students choose them. */
+export type CastlesSetup = { ids: string[]; teamCount: number; assign: 'auto' | 'manual' };
 
 const keys = {
   // Champion's rules have always lived here, beside a few older fields.
@@ -22,6 +26,8 @@ const keys = {
   perilSetup: 'classgauntlet:peril-setup',
   classicRules: 'classgauntlet:classic-rules',
   classicDeck: 'classgauntlet:classic-deck',
+  castlesRules: 'classgauntlet:castles-rules',
+  castlesSetup: 'classgauntlet:castles-setup',
   noDevices: 'classgauntlet:no-devices',
 } as const;
 
@@ -43,11 +49,9 @@ function save(key: string, value: unknown) {
 }
 
 export function championRules(): ChampionRules {
-  const { timerSeconds, strikes, questionsPerGame, momentumEnabled, shuffleQuestions, rescueStreak, championPick, championsOnce } = load<Settings>(
-    keys.championRules,
-    DEFAULT_SETTINGS,
-  );
-  return { timerSeconds, strikes, questionsPerGame, momentumEnabled, shuffleQuestions, rescueStreak, championPick, championsOnce };
+  const { timerSeconds, noTimeLimit, strikes, questionsPerGame, momentumEnabled, shuffleQuestions, shuffleAnswers, rescueStreak, championPick, championsOnce } =
+    load<Settings>(keys.championRules, DEFAULT_SETTINGS);
+  return { timerSeconds, noTimeLimit: !!noTimeLimit, strikes, questionsPerGame, momentumEnabled, shuffleQuestions, shuffleAnswers, rescueStreak, championPick, championsOnce };
 }
 
 export const saveChampionRules = (rules: ChampionRules) => save(keys.championRules, { ...load(keys.championRules, {}), ...rules });
@@ -67,7 +71,7 @@ export function perilRules(): PerilRules {
 export const savePerilRules = (rules: PerilRules) => save(keys.perilRules, rules);
 
 export function perilSetup(): PerilSetup {
-  return load<PerilSetup>(keys.perilSetup, { draft: emptyDraft(), solo: true, teamCount: 4 });
+  return load<PerilSetup>(keys.perilSetup, { draft: emptyDraft(), solo: true, teamCount: 4, assign: 'auto' });
 }
 
 export const savePerilSetup = (setup: PerilSetup) => save(keys.perilSetup, setup);
@@ -79,7 +83,17 @@ export const saveClassicRules = (rules: ClassicSettings) => save(keys.classicRul
 export const classicDeck = (): string[] => load<{ ids: string[] }>(keys.classicDeck, { ids: [] }).ids;
 export const saveClassicDeck = (ids: string[]) => save(keys.classicDeck, { ids });
 
-export type GameModeName = 'champion' | 'peril' | 'classic';
+export function castlesRules(): CastlesRules {
+  const { assign: _, ...defaults } = DEFAULT_CASTLES_SETTINGS;
+  return load<CastlesRules>(keys.castlesRules, defaults);
+}
+
+export const saveCastlesRules = (rules: CastlesRules) => save(keys.castlesRules, rules);
+
+export const castlesSetup = (): CastlesSetup => load<CastlesSetup>(keys.castlesSetup, { ids: [], teamCount: 4, assign: 'auto' });
+export const saveCastlesSetup = (setup: CastlesSetup) => save(keys.castlesSetup, setup);
+
+export type GameModeName = 'champion' | 'peril' | 'classic' | 'castles';
 
 /** Whether each Game Mode was last hosted with Student Devices turned off. */
 export const playsWithoutDevices = (mode: GameModeName): boolean =>

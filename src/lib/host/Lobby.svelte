@@ -3,11 +3,13 @@
   // everyone who has joined. Tap a name to choose the first champion or to
   // remove them. With no student devices nobody joins: the teacher names the first
   // champion here.
+  import Sprite from '../art/Sprite.svelte';
   import Avatar from '../components/Avatar.svelte';
   import Gauntlet from '../components/Gauntlet.svelte';
   import { host } from '../host.svelte';
   import { Settings } from '@lucide/svelte';
   import JoinBanner from './JoinBanner.svelte';
+  import MusicButton from './MusicButton.svelte';
 
   let { onsettings }: { onsettings: () => void } = $props();
 
@@ -31,6 +33,7 @@
     <button class="icon-btn" onclick={onsettings} aria-label="Settings" title="Settings">
       <Settings size={22} />
     </button>
+    <MusicButton size="lobby" />
     {#if !s.noDevices}<span class="count"><strong>{players.length}</strong> {players.length === 1 ? 'player' : 'players'}</span>{/if}
     <span class="title">{s.setTitle}</span>
     <button class="start" disabled={s.noDevices ? !champion.trim() : players.length < 2 || (s.settings.championPick === 'teacher' && !s.pendingNextOneId)} onclick={start}>
@@ -61,7 +64,7 @@
           <button class="chip" onclick={() => (menuFor = menuFor === p.id ? '' : p.id)} aria-expanded={menuFor === p.id}>
             <Avatar name={p.nickname} size={34} />
             <span>{p.nickname}</span>
-            {#if s.pendingNextOneId === p.id}<span class="badge" title="Goes first">⚔</span>{/if}
+            {#if s.pendingNextOneId === p.id}<span class="badge" title="Goes first"><Sprite name="swords" scale={2} /></span>{/if}
           </button>
           {#if menuFor === p.id}
             <div class="menu">
@@ -224,7 +227,7 @@
     box-shadow: 0 0 0 4px rgb(240 210 124 / 0.35);
   }
   .badge {
-    color: var(--accent);
+    display: inline-grid;
   }
   .away {
     opacity: 0.5;

@@ -1,131 +1,126 @@
 <script lang="ts">
-  // The landing page's picture: a gauntlet raised before a heraldic shield,
-  // with little parchment notes from a game in progress floating around it.
+  // The landing page's picture, in pixel art: the gauntlet raised before a
+  // heraldic shield, sparkles round it, and little parchment scrolls from a game
+  // in progress floating beside it. The scene is 128×128 art pixels, shown at 3×
+  // (2× where it has less room); everything in it shares that one scale. The
+  // glove bobs in whole art-pixel steps and a glint runs up it every few seconds;
+  // nothing moves under reduced motion. Sprites: art/brand/hero and
+  // art/brand/gauntlet (draw-hero.mjs, draw-gauntlet.mjs).
   import Avatar from './Avatar.svelte';
   import Gauntlet from './Gauntlet.svelte';
+  import Sprite from '../art/Sprite.svelte';
+  import { sheetUrl } from '../art/sheets';
+
+  let width = $state(384);
+  const s = $derived(width >= 384 ? 3 : 2);
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const sparkles = [
+    { x: 108, y: 4, delay: 0 },
+    { x: 0, y: 38, delay: -700 },
+    { x: 116, y: 100, delay: -1300 },
+  ];
 </script>
 
-<div class="art" aria-hidden="true">
-  <svg class="shield" viewBox="0 0 300 340">
-    <defs>
-      <pattern id="diaper" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="28" height="28" fill="#b23f2c" />
-        <path d="M0 14 H28 M14 0 V28" stroke="#9c3424" stroke-width="2" />
-      </pattern>
-    </defs>
-    <path d="M18 18 H282 V150 Q282 270 150 326 Q18 270 18 150 Z" fill="#7a5a1c" />
-    <path d="M28 26 H272 V150 Q272 260 150 312 Q28 260 28 150 Z" fill="#d9a93a" />
-    <path d="M42 40 H258 V150 Q258 250 150 296 Q42 250 42 150 Z" fill="url(#diaper)" stroke="#332a24" stroke-width="4" />
-    <path d="M150 40 V296" stroke="#d9a93a" stroke-width="10" opacity="0.9" />
-    <path d="M42 140 H258" stroke="#d9a93a" stroke-width="10" opacity="0.9" />
-  </svg>
+<div class="art" bind:clientWidth={width}>
+  <div class="scene" aria-hidden="true" style="--s: {s}; --scroll: url({sheetUrl('scroll')})">
+    <span class="at shield" style="left: {16 * s}px; top: {10 * s}px"><Sprite name="hero-shield" scale={s} /></span>
+    <span class="at glove" style="left: {40 * s}px; top: {30 * s}px"><Gauntlet size={48 * s} glint /></span>
 
-  <div class="glove"><Gauntlet size={300} tilt={-8} /></div>
+    {#each sparkles as p, i (i)}
+      <span class="at" style="left: {p.x * s}px; top: {p.y * s}px">
+        <Sprite name="sparkle" scale={s} frame={2} tag={reduced ? undefined : 'twinkle'} loop delay={p.delay} />
+      </span>
+    {/each}
 
-  <span class="spark s1">✦</span>
-  <span class="spark s2">✦</span>
-  <span class="spark s3">✧</span>
-
-  <div class="note n1"><Avatar name="Maya" size={28} /> <span><b>Maya</b> takes up the gauntlet!</span></div>
-  <div class="note n2"><b class="coin"></b> <span>Prize Pot <b>+60</b></span></div>
-  <div class="note n3"><Avatar name="Jordan" size={28} /> <span><b>Jordan</b> falls to the Comeback Crew</span></div>
+    <div class="note n1"><Avatar name="Maya" size={24} /> <span><b>Maya</b> takes up the gauntlet!</span></div>
+    <div class="note n2"><Sprite name="coin" scale={2} tag={reduced ? undefined : 'spin'} loop /> <span>Prize Pot <b>+60</b></span></div>
+    <div class="note n3"><Avatar name="Jordan" size={24} /> <span><b>Jordan</b> falls to the Comeback Crew</span></div>
+  </div>
 </div>
 
 <style>
   .art {
-    position: relative;
     width: min(100%, 30rem);
-    aspect-ratio: 1 / 1.02;
+    display: grid;
+    justify-items: center;
   }
-  .shield {
+  .scene {
+    position: relative;
+    width: calc(128px * var(--s));
+    height: calc(128px * var(--s));
+  }
+  .at {
     position: absolute;
-    inset: 4% 10% 6%;
-    width: 80%;
-    height: 90%;
-    filter: drop-shadow(0 18px 28px rgb(51 42 36 / 0.25));
+    line-height: 0;
   }
+  /* The glove bobs two art pixels up and back, a step at a time. */
   .glove {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -48%);
-    filter: drop-shadow(0 16px 18px rgb(20 14 10 / 0.45));
-    animation: raise 4s ease-in-out infinite;
+    animation: bob 3.2s infinite;
   }
-  @keyframes raise {
-    50% {
-      transform: translate(-50%, -52%) rotate(-2deg);
+  @keyframes bob {
+    0%,
+    100% {
+      transform: translateY(0);
+      animation-timing-function: step-end;
+    }
+    20%,
+    80% {
+      transform: translateY(calc(-1px * var(--s)));
+      animation-timing-function: step-end;
+    }
+    35%,
+    65% {
+      transform: translateY(calc(-2px * var(--s)));
+      animation-timing-function: step-end;
     }
   }
-  .spark {
-    position: absolute;
-    color: var(--or);
-    font-size: 1.6rem;
-    animation: twinkle 2.4s ease-in-out infinite;
-  }
-  .s1 {
-    top: 2%;
-    right: 12%;
-  }
-  .s2 {
-    top: 30%;
-    left: 0;
-    animation-delay: 0.8s;
-    font-size: 1.1rem;
-  }
-  .s3 {
-    bottom: 12%;
-    right: 2%;
-    animation-delay: 1.5s;
-  }
-  @keyframes twinkle {
-    50% {
-      opacity: 0.25;
-      transform: scale(0.7) rotate(20deg);
-    }
-  }
+
+  /* A note: real text on a pixel parchment scroll (a border-image that stretches to fit). */
   .note {
     position: absolute;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    max-width: 16rem;
-    padding: 0.5rem 0.85rem 0.5rem 0.5rem;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    box-shadow: 0 10px 24px rgb(51 42 36 / 0.18);
+    gap: 0.45rem;
+    max-width: 15rem;
+    border-style: solid;
+    border-width: calc(3px * var(--s)) calc(7px * var(--s));
+    border-image: var(--scroll) 3 7 fill / calc(3px * var(--s)) calc(7px * var(--s)) stretch;
+    image-rendering: pixelated;
+    padding: 0.15rem 0.1rem;
     font-size: 0.92rem;
     line-height: 1.25;
     color: var(--ink);
   }
+  .note :global(.sprite) {
+    flex: none;
+  }
   .n1 {
-    top: 8%;
-    left: -6%;
-    transform: rotate(-4deg);
+    top: 6%;
+    left: -10%;
   }
   .n2 {
-    top: 46%;
-    right: -6%;
-    transform: rotate(3deg);
-    padding-left: 0.75rem;
+    top: 47%;
+    right: -12%;
   }
   .n3 {
-    bottom: 2%;
-    left: 0;
-    transform: rotate(-2deg);
-    background: var(--good-wash);
-    border-color: var(--good-line);
+    bottom: 1%;
+    left: -4%;
   }
-  .coin {
-    width: 1.2rem;
-    height: 1.2rem;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #fbe7a3, #d9a93a 60%, #a87d17);
+  @media (max-width: 40rem) {
+    .note {
+      font-size: 0.8rem;
+      max-width: 12rem;
+    }
+    .n1 {
+      left: 0;
+    }
+    .n2 {
+      right: 0;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .glove,
-    .spark {
+    .glove {
       animation: none;
     }
   }

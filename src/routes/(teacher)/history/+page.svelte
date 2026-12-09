@@ -21,7 +21,7 @@
       {@const first = r.teams[0]?.name ?? r.players[0]?.nickname}
       <li class:open={open === r.id}>
         <button class="summary" onclick={() => (open = open === r.id ? '' : r.id)} aria-expanded={open === r.id}>
-          <span class="mode {r.mode}">{r.mode === 'peril' ? 'Peril!' : r.mode === 'classic' ? 'Classic' : 'Champion'}</span>
+          <span class="mode {r.mode}">{r.mode === 'peril' ? 'Peril!' : r.mode === 'classic' ? 'Classic' : r.mode === 'castles' ? 'Castles' : 'Champion'}</span>
           <span class="title">{r.title}</span>
           <span class="meta">{when(r.endedAt)} · {minutes(r.endedAt - r.startedAt)} · {r.noDevices ? 'No student devices' : plural(r.players.length, 'student')}</span>
           {#if first}<span class="winner">👑 {first}</span>{/if}
@@ -100,6 +100,10 @@
     color: var(--azure);
   }
   .mode.peril {
+    background: var(--bad-wash);
+    color: var(--gules);
+  }
+  .mode.castles {
     background: var(--bad-wash);
     color: var(--gules);
   }

@@ -5,7 +5,7 @@
   import { page } from '$app/state';
   import Brand from '#lib/components/Brand.svelte';
   import ConnectionStatus from '#lib/connection/ConnectionStatus.svelte';
-  import { CirclePlay, History, LibraryBig, Settings } from '@lucide/svelte';
+  import { Castle, CirclePlay, History, LibraryBig, Settings } from '@lucide/svelte';
 
   let { children } = $props();
   const at = (path: string) => page.url.pathname === path || page.url.pathname.startsWith(`${path}/`);
@@ -18,6 +18,7 @@
       <a class:active={at('/games')} href="/games"><CirclePlay size={20} /> Games</a>
       <a class:active={at('/banks')} href="/banks"><LibraryBig size={20} /> Question banks</a>
       <a class:active={at('/history')} href="/history"><History size={20} /> History</a>
+      {#if import.meta.env.DEV}<a href="/dev/castles" title="Dev only: preview every Castles animation and stage"><Castle size={20} /> Castles previews</a>{/if}
     </nav>
     <nav class="foot" aria-label="Settings">
       <ConnectionStatus />

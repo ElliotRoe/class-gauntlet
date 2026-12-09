@@ -1,10 +1,10 @@
 <script lang="ts">
   // Classic's setup: choose the questions to ask, in order. The rules
-  // are the last game's, behind the gear in the lobby.
+  // are the last game's, in Settings (the gear in the lobby, or ⋯ in a game).
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { host } from '#lib/host.svelte.ts';
-  import { classicDeck, classicRules, playsWithoutDevices, saveClassicDeck, saveClassicRules } from '#lib/host/setup.ts';
+  import { classicDeck, classicRules, playsWithoutDevices, saveClassicDeck } from '#lib/host/setup.ts';
   import { library } from '#lib/questions/store.svelte.ts';
   import { questionsFor, titleFor } from '#lib/setup/deck.ts';
   import QuestionList from '#lib/setup/QuestionList.svelte';
@@ -13,16 +13,13 @@
   const fromBank = library.get(page.url.searchParams.get('bank') ?? '');
   let ids = $state(fromBank ? fromBank.questions.map((q) => q.id) : classicDeck());
   const deck = $derived(questionsFor(library.sorted, ids));
-  let shuffleQuestions = $state(classicRules().shuffleQuestions);
   // Chosen beside Host on the Games page.
   const noDevices = playsWithoutDevices('classic');
 
   function open() {
     if (!deck.length) return;
     saveClassicDeck(deck.map((q) => q.id));
-    const settings = { ...classicRules(), shuffleQuestions };
-    saveClassicRules(settings);
-    host.createClassic({ title: titleFor(library.sorted, deck), questions: $state.snapshot(deck), settings, noDevices });
+    host.createClassic({ title: titleFor(library.sorted, deck), questions: $state.snapshot(deck), settings: classicRules(), noDevices });
     goto('/host');
   }
 </script>
@@ -34,7 +31,6 @@
   <h1>Classic</h1>
   {#if noDevices}<span class="no-devices">No student devices</span>{/if}
   <span class="spacer"></span>
-  <label class="shuffle"><input type="checkbox" bind:checked={shuffleQuestions} /> Shuffle</label>
   <span class="count">{plural(deck.length, 'question')}</span>
   <button class="btn-primary" disabled={!deck.length} onclick={open}>{noDevices ? 'Open the game ▸' : 'Open the lobby ▸'}</button>
 </header>
@@ -57,14 +53,6 @@
   }
   .spacer {
     flex: 1;
-  }
-  .shuffle {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-  }
-  .shuffle input {
-    accent-color: var(--accent);
   }
   .count {
     color: var(--muted);
