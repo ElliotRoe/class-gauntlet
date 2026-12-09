@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "classgauntlet",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The built site (`bun run build`). Pages are served straight from here
+  // without running the Worker; unknown paths get index.html so the app's own
+  // router opens them (e.g. /join?code=…).
+  "assets": {
+    "directory": "./build",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+  // Secrets, set once: bunx wrangler secret put TURN_KEY_ID / TURN_KEY_API_TOKEN
+}

@@ -5,7 +5,8 @@
  *
  * The long-lived Cloudflare token (TURN_KEY_ID, TURN_KEY_API_TOKEN) stays here
  * on the server; the browser only ever sees logins that expire on their own.
- * Runs as a Vercel function in production, and inside `vite dev` locally.
+ * Runs in the Cloudflare Worker in production (worker/index.ts), and inside
+ * `vite dev` locally.
  */
 const loginHours = 12;
 
@@ -18,8 +19,12 @@ const loginHours = 12;
  */
 const ourRelayNames = ['turn.classgauntlet.com', 'turn.teacher.dev'];
 
-export async function GET(): Promise<Response> {
-  const { TURN_KEY_ID, TURN_KEY_API_TOKEN } = process.env;
+export interface TurnKeys {
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
+}
+
+export async function turnLogins({ TURN_KEY_ID, TURN_KEY_API_TOKEN }: TurnKeys): Promise<Response> {
   if (!TURN_KEY_ID || !TURN_KEY_API_TOKEN)
     return Response.json({ error: 'Relay is not set up' }, { status: 503 });
 

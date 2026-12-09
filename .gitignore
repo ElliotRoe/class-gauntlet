@@ -6,5 +6,5 @@ build/
 *.local
 .DS_Store
 test-results/
-.vercel
+.wrangler/
 .claude/worktrees/

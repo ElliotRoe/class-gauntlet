@@ -2,7 +2,7 @@
   "extends": "$app/tsconfig",
   "include": [
     "src",
-    "api",
+    "worker",
     "*.ts"
   ],
   "compilerOptions": {

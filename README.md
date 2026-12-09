@@ -63,7 +63,7 @@ student phones ──WebRTC data channels──▶ teacher's tab (runs the rules
 - `src/lib/host.svelte.ts` — the teacher's room: registers `classgauntlet-<PIN>` on the PeerJS server, accepts students, broadcasts views, and saves the whole game after every change. Reloading the tab offers to resume, reclaims the same code, and students reconnect on their own.
 - `src/lib/student.svelte.ts` — a student's link. Its seat (player id + secret) is kept in local storage, so a reload or dropped Wi-Fi puts the student back in with their points.
 - `src/lib/peer.ts` — shared with Happy Hallways: picks the first of `peer.classgauntlet.com` or `peer.teacher.dev` that answers (one server), fetches TURN logins from `/api/turn`, reconnects with backoff, heartbeats.
-- `api/turn.ts` — a Vercel function that hands out short-lived Cloudflare TURN logins. Needs `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`. Some school filters block the name `turn.cloudflare.com`, so it also offers the plain (non-TLS) relay addresses as `turn.classgauntlet.com` and `turn.teacher.dev`: DNS-only (grey cloud) CNAMEs to `turn.cloudflare.com`, since a proxied record would break the relay.
+- `worker/turn.ts` — run by the Cloudflare Worker (`worker/index.ts`) at `/api/turn`; hands out short-lived Cloudflare TURN logins. Needs `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`. Some school filters block the name `turn.cloudflare.com`, so it also offers the plain (non-TLS) relay addresses as `turn.classgauntlet.com` and `turn.teacher.dev`: DNS-only (grey cloud) CNAMEs to `turn.cloudflare.com`, since a proxied record would break the relay.
 
 The teacher's tab must stay open during the game; closing it ends the room (a reload resumes it).
 
@@ -82,7 +82,16 @@ Put `TURN_KEY_ID` / `TURN_KEY_API_TOKEN` in `.env.local` to test the relay local
 
 ## Deploying
 
-Live at **https://classgauntlet.teacher.dev**, on Vercel (project `classgauntlet`, repo `teacherdotdev/classgauntlet`), created with the Sites scripts (`../sites`): `bun run create-site --path ../classroom-review-game --slug classgauntlet`. Pushing `main` redeploys. The Vercel project has `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` set (the same Cloudflare TURN key as Happy Hallways).
+One Cloudflare Worker (`classgauntlet`, configured in `wrangler.jsonc`) hosts everything: the built pages in `build/` are served as static assets without running any code, and only `/api/*` runs `worker/index.ts`. Unknown paths get `index.html`, so links like `/join?code=…` open the app.
+
+```bash
+bun run build && bunx wrangler deploy
+```
+
+Or connect the repo in Cloudflare (Workers Builds) with build command `bun run build` and deploy command `bunx wrangler deploy`, so pushing `main` redeploys. Set once:
+
+- secrets `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` (`bunx wrangler secret put TURN_KEY_ID`), the same Cloudflare TURN key as Happy Hallways;
+- build variable `VITE_CF_BEACON_TOKEN` for Cloudflare Web Analytics (optional).
 
 ## License
 

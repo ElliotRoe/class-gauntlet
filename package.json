@@ -37,7 +37,8 @@
     "svelte": "^5.56.9",
     "svelte-check": "^4.7.6",
     "typescript": "^5.6.3",
-    "vite": "^8"
+    "vite": "^8",
+    "wrangler": "^4.172.1"
   },
   "imports": {
     "#lib": "./src/lib",
