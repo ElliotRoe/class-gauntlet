@@ -2,8 +2,9 @@
   // Mix and match a Castle: pick a part (left tower, keep, right tower), then
   // flick through its shape, top and flag and tap a colour. Used on a
   // student's phone and, with no student devices, on the projector.
-  import { ChevronLeft, ChevronRight } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Dices } from '@lucide/svelte';
   import type { CastlePatch } from '../game/castles/engine';
+  import { randomParts } from '../game/castles/parts';
   import { CASTLE_COLORS, FLAG_STYLES, KEEP_SHAPES, TOP_STYLES, TOWER_SHAPES, type CastleColor, type CastleParts } from '../game/castles/types';
   import CastleArt, { castleTones, partNames } from './CastleArt.svelte';
 
@@ -11,8 +12,9 @@
     parts,
     takenColors = [],
     size = 180,
+    random = true,
     onchange,
-  }: { parts: CastleParts; takenColors?: CastleColor[]; size?: number; onchange: (patch: CastlePatch) => void } = $props();
+  }: { parts: CastleParts; takenColors?: CastleColor[]; size?: number; random?: boolean; onchange: (patch: CastlePatch) => void } = $props();
 
   type Slot = 'left' | 'middle' | 'right';
   let slot = $state<Slot>('middle');
@@ -32,7 +34,11 @@
 </script>
 
 <div class="builder">
-  <div class="preview"><CastleArt {parts} {size} /></div>
+  <div class="preview" class:tight={random}><CastleArt {parts} {size} /></div>
+  {#if random}
+    <!-- A new shape, top and flag for every part, all in the team's own colour. -->
+    <button type="button" class="random" onclick={() => onchange(randomParts(parts.middle.color))}><Dices size={20} aria-hidden="true" /> Random castle</button>
+  {/if}
   <div class="slots" role="tablist" aria-label="Castle part">
     {#each [['left', 'Left tower'], ['middle', 'Keep'], ['right', 'Right tower']] as [key, label] (key)}
       <button role="tab" aria-selected={slot === key} class:on={slot === key} onclick={() => (slot = key as Slot)}>{label}</button>
@@ -79,6 +85,30 @@
   }
   .preview {
     padding-bottom: 6%;
+  }
+  /* The random button follows, and spaces itself. */
+  .preview.tight {
+    padding-bottom: 0;
+  }
+  .random {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .random:hover {
+    background: var(--paper-low);
+  }
+  .random:active {
+    transform: translateY(1px);
   }
   .slots {
     display: flex;

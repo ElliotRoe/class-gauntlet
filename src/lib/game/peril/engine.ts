@@ -8,6 +8,7 @@ import {
 } from '../engine';
 import { withShuffledChoices } from '../choices';
 import { cleanTyped, isRight, isTyped, matchKey, parseNumber, typedKey } from '../answers';
+import { fillTeam, MAX_TEAMS, MIN_TEAMS, smallestTeam, teamToRemove } from '../teams';
 import {
   BUZZ_GRACE_MS,
   DEFAULT_PERIL_SETTINGS,
@@ -15,6 +16,7 @@ import {
   type PerilPlayer,
   type PerilSession,
   type PerilSettings,
+  type Team,
   type Tile,
 } from './types';
 
@@ -50,6 +52,8 @@ const SECONDS_RULES = [
 
 const systemClock: Clock = { now: () => Date.now(), random: () => Math.random() };
 
+const newTeam = (name: string, random: () => number): Team => ({ id: randomId(random), name, points: 0 });
+
 export function createPerilSession(input: {
   code: string;
   settings?: Partial<PerilSettings>;
@@ -66,11 +70,7 @@ export function createPerilSession(input: {
     ...(input.noDevices ? { noDevices: true } : {}),
     settings,
     players: [],
-    teams: (settings.teams?.names ?? []).map((name) => ({
-      id: randomId(clock.random),
-      name,
-      points: 0,
-    })),
+    teams: (settings.teams?.names ?? []).map((name) => newTeam(name, clock.random)),
     phase: 'LOBBY',
     board: [],
     played: [],
@@ -193,7 +193,7 @@ export class PerilEngine {
     return this.changed();
   }
 
-  /** The rules can change in the lobby and between boards. Teams are set when the room opens. */
+  /** The rules can change in the lobby and between boards. Whether there are Teams is set when the room opens. */
   updateSettings(settings: Partial<Omit<PerilSettings, 'teams'>>): Result {
     const s = this.session;
     if (s.phase !== 'LOBBY' && s.phase !== 'FINAL') return no('Change the rules between boards.');
@@ -210,14 +210,7 @@ export class PerilEngine {
     // ── Teams ──────────────────────────────────────────────────────────────
 
   private smallestTeam(): string | null {
-    const s = this.session;
-    let smallest: string | null = null;
-    let fewest = Infinity;
-    for (const team of s.teams) {
-      const members = s.players.filter((p) => p.teamId === team.id).length;
-      if (members < fewest) [smallest, fewest] = [team.id, members];
-    }
-    return smallest;
+    return smallestTeam(this.session.teams, this.session.players);
   }
 
   /** Where students choose: a student picks their Team in the lobby, or when they arrive late without one. */
@@ -243,6 +236,39 @@ export class PerilEngine {
     const clean = normalizeNickname(name);
     if (!team || !clean) return no('Give the team a name.');
     team.name = clean.slice(0, 40);
+    return this.changed();
+  }
+
+  /**
+   * Adds a Team in the lobby. Where the game places students, just enough of
+   * them move over to keep the Teams even; where students choose, it waits for them.
+   */
+  addTeam(name: string): Result {
+    const s = this.session;
+    if (!s.settings.teams) return no('This game is played solo.');
+    if (s.phase !== 'LOBBY') return no('Teams are set once the game starts.');
+    if (s.teams.length >= MAX_TEAMS) return no(`A game has at most ${MAX_TEAMS} teams.`);
+    const team = newTeam(name, this.clock.random);
+    s.teams.push(team);
+    if (s.settings.teams.assign === 'auto') fillTeam(team, s.teams, s.players);
+    return this.changed();
+  }
+
+  /**
+   * Removes a Team in the lobby: the one with the fewest students, the newest
+   * of those. Its students join the smallest Teams, or choose again where
+   * students choose.
+   */
+  removeTeam(): Result {
+    const s = this.session;
+    if (!s.settings.teams) return no('This game is played solo.');
+    if (s.phase !== 'LOBBY') return no('Teams are set once the game starts.');
+    if (s.teams.length <= MIN_TEAMS) return no(`A game needs at least ${MIN_TEAMS} teams.`);
+    const gone = teamToRemove(s.teams, s.players);
+    const moving = s.players.filter((p) => p.teamId === gone.id);
+    s.teams = s.teams.filter((t) => t !== gone);
+    for (const player of moving) player.teamId = null;
+    if (s.settings.teams.assign === 'auto') for (const player of moving) player.teamId = this.smallestTeam();
     return this.changed();
   }
 

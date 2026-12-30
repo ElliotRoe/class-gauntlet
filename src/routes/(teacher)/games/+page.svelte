@@ -19,7 +19,7 @@
   const upTo = `Up to ${MAX_PLAYERS} students`;
 
   type Mode = 'champion' | 'peril' | 'classic' | 'castles';
-  const games: { id: Mode; name: string; tagline: string; how: string[]; players: string; length: string }[] = [
+  const games: { id: Mode; name: string; tagline: string; how: string[]; players: string; length: string; isNew?: boolean }[] = [
     {
       id: 'champion',
       name: 'Champion',
@@ -59,6 +59,7 @@
     {
       id: 'castles',
       name: 'Castles',
+      isNew: true,
       tagline: 'Teams build a castle each, then answer to knock bricks out of the others.',
       how: [
         'Teams design their castles in the lobby, then take turns answering, in an order shown on the board.',
@@ -122,8 +123,9 @@
     <ul class="grid">
       {#each games as g (g.id)}
         <li>
-          <button class="tile" class:on={chosen === g.id} onclick={() => (chosen = g.id)} aria-pressed={chosen === g.id} aria-label={g.name}>
+          <button class="tile" class:on={chosen === g.id} onclick={() => (chosen = g.id)} aria-pressed={chosen === g.id} aria-label={g.name} aria-describedby={g.isNew ? `new-${g.id}` : undefined}>
             {#if g.id === 'champion'}<ChampionLogo size={320} />{:else if g.id === 'peril'}<PerilLogo size={320} />{:else if g.id === 'castles'}<CastlesLogo size={320} />{:else}<ClassicLogo size={320} />{/if}
+            {#if g.isNew}<span class="new" id="new-{g.id}">New</span>{/if}
           </button>
         </li>
       {/each}
@@ -232,6 +234,7 @@
     gap: 1rem;
   }
   .tile {
+    position: relative;
     display: grid;
     place-items: center;
     width: 100%;
@@ -241,6 +244,21 @@
     background: transparent;
     cursor: pointer;
     transition: transform 0.15s;
+  }
+  /* Sits over the top right corner of the art's frame. */
+  .new {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    padding: 0.2rem 0.7rem;
+    border: 2px solid var(--paper);
+    border-radius: 999px;
+    background: var(--vert);
+    color: var(--paper);
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.2;
+    box-shadow: var(--shadow-tile);
   }
   .tile :global(svg) {
     width: 100%;

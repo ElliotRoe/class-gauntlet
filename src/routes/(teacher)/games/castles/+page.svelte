@@ -5,6 +5,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { teamNames } from '#lib/game/peril/names.ts';
+  import { clampTeams, MAX_TEAMS, MIN_TEAMS } from '#lib/game/teams.ts';
   import { host } from '#lib/host.svelte.ts';
   import { castlesRules, castlesSetup, playsWithoutDevices, saveCastlesSetup } from '#lib/host/setup.ts';
   import { library } from '#lib/questions/store.svelte.ts';
@@ -23,7 +24,7 @@
 
   function open() {
     if (!deck.length) return;
-    const count = Math.min(8, Math.max(2, Math.round(teamCount) || 4));
+    const count = clampTeams(teamCount);
     const assign = studentsChoose && !noDevices ? 'manual' : 'auto';
     saveCastlesSetup({ ids: deck.map((q) => q.id), teamCount: count, assign: studentsChoose ? 'manual' : 'auto' });
     host.createCastles({
@@ -44,7 +45,7 @@
   <h1>Castles</h1>
   {#if noDevices}<span class="no-devices">No student devices</span>{/if}
   <label class="count">
-    <input type="number" min="2" max="8" bind:value={teamCount} aria-label="Number of teams" />
+    <input type="number" min={MIN_TEAMS} max={MAX_TEAMS} bind:value={teamCount} aria-label="Number of teams" />
     teams
   </label>
   {#if !noDevices}

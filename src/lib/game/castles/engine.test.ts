@@ -572,3 +572,60 @@ describe('Castles rules and questions', () => {
     expect(engine.extendTime(0).ok).toBe(false);
   });
 });
+
+describe('Changing the number of Teams in the lobby', () => {
+  const sizes = (g: ReturnType<typeof setup>) => g.engine.session.teams.map((t) => g.membersOf(t.id).length);
+  const six = ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Fin'];
+
+  test('a new Team has its own colour and takes just enough students to stay even', () => {
+    const g = setup(['Red', 'Blue'], six);
+    const before = new Map(g.ids.map((id) => [id, g.teamOf(id)]));
+    g.ok(g.engine.addTeam('Green'));
+    expect(g.engine.session.teams.map((t) => t.name)).toEqual(['Red', 'Blue', 'Green']);
+    expect(new Set(g.engine.session.teams.map((t) => t.parts.middle.color)).size).toBe(3);
+    expect(sizes(g)).toEqual([2, 2, 2]);
+    expect(g.ids.filter((id) => g.teamOf(id) !== before.get(id))).toHaveLength(2);
+  });
+
+  test('a new Team takes a colour freed by a rebuilt Castle, never one in use', () => {
+    const g = setup(['Red', 'Blue'], []);
+    g.ok(g.engine.customizeFor(g.engine.session.teams[0].id, { middle: { color: 'or' } }));
+    for (let i = 0; i < 6; i++) g.ok(g.engine.addTeam(`Team ${i}`));
+    expect(new Set(g.engine.session.teams.map((t) => t.parts.middle.color)).size).toBe(8);
+    expect(g.engine.addTeam('Ninth').ok).toBe(false);
+  });
+
+  test('removing a Team takes the smallest, and its students join the others', () => {
+    const g = setup(['Red', 'Blue', 'Green'], six);
+    const [red, blue] = g.engine.session.teams;
+    g.ok(g.engine.moveToTeam(g.membersOf(blue.id)[0], red.id));
+    g.ok(g.engine.removeTeam());
+    expect(g.engine.session.teams.map((t) => t.name)).toEqual(['Red', 'Green']);
+    expect(sizes(g)).toEqual([3, 3]);
+    expect(g.engine.removeTeam().ok).toBe(false);
+  });
+
+  test('where students choose, a new Team waits for them and a removed one sends them back to choose', () => {
+    const g = setup(['Red', 'Blue'], ['Ana', 'Ben', 'Cy'], { assign: 'manual' });
+    const [red, blue] = g.engine.session.teams;
+    g.ok(g.engine.chooseTeam(g.ids[0], red.id));
+    g.ok(g.engine.chooseTeam(g.ids[1], red.id));
+    g.ok(g.engine.chooseTeam(g.ids[2], blue.id));
+    g.ok(g.engine.addTeam('Green'));
+    expect(sizes(g)).toEqual([2, 1, 0]);
+    g.ok(g.engine.removeTeam());
+    expect(g.engine.session.teams.map((t) => t.name)).toEqual(['Red', 'Blue']);
+    g.ok(g.engine.addTeam('Green'));
+    g.ok(g.engine.chooseTeam(g.ids[1], g.engine.session.teams[2].id));
+    g.ok(g.engine.removeTeam());
+    expect(g.engine.player(g.ids[1])!.teamId).toBeNull();
+    expect(g.engine.player(g.ids[0])!.teamId).toBe(red.id);
+  });
+
+  test('the Teams are set once the game starts', () => {
+    const g = setup(['Red', 'Blue', 'Green'], six);
+    g.ok(g.engine.start());
+    expect(g.engine.addTeam('Gold').ok).toBe(false);
+    expect(g.engine.removeTeam().ok).toBe(false);
+  });
+});

@@ -496,3 +496,47 @@ describe('Peril! clock', () => {
     expect(engine.tick()).toBe(true);
   });
 });
+
+describe('Changing the number of Teams in the Peril! lobby', () => {
+  const six = ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Fin'];
+  const inTeams = (names: string[], students: string[], assign: 'auto' | 'manual' = 'auto') => {
+    const g = setup(students, { teams: { names, assign } });
+    const sizes = () => g.engine.session.teams.map((t) => g.engine.session.players.filter((p) => p.teamId === t.id).length);
+    return { ...g, sizes };
+  };
+
+  test('Teams stay even as one comes and goes, between two and eight', () => {
+    const { engine, ok, sizes } = inTeams(['Red', 'Blue'], six);
+    ok(engine.addTeam('Green'));
+    expect(sizes()).toEqual([2, 2, 2]);
+    ok(engine.removeTeam());
+    expect(engine.session.teams.map((t) => t.name)).toEqual(['Red', 'Blue']);
+    expect(sizes()).toEqual([3, 3]);
+    expect(engine.removeTeam().ok).toBe(false);
+    for (let i = 0; i < 6; i++) ok(engine.addTeam(`Team ${i}`));
+    expect(engine.addTeam('Ninth').ok).toBe(false);
+  });
+
+  test('where students choose, a removed Team sends its students back to choose', () => {
+    const { engine, ids, ok, sizes } = inTeams(['Red', 'Blue'], ['Ana', 'Ben', 'Cy'], 'manual');
+    ok(engine.addTeam('Green'));
+    expect(sizes()).toEqual([0, 0, 0]);
+    const [red, blue, green] = engine.session.teams;
+    [red, red, green].forEach((team, i) => ok(engine.chooseTeam(ids[i], team.id)));
+    ok(engine.removeTeam());
+    expect(engine.session.teams).not.toContain(blue);
+    ok(engine.addTeam('Gold'));
+    ok(engine.chooseTeam(ids[1], engine.session.teams[2].id));
+    ok(engine.removeTeam());
+    expect(engine.player(ids[1])!.teamId).toBeNull();
+    expect(engine.player(ids[2])!.teamId).toBe(green.id);
+  });
+
+  test('not in Solo, and not once a board is dealt', () => {
+    expect(setup(['Ana']).engine.addTeam('Red').ok).toBe(false);
+    const { engine, ok } = inTeams(['Red', 'Blue', 'Green'], six);
+    ok(engine.startBoard(board()));
+    expect(engine.addTeam('Gold').ok).toBe(false);
+    expect(engine.removeTeam().ok).toBe(false);
+  });
+});

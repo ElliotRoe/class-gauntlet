@@ -1,10 +1,11 @@
 <script lang="ts">
   // Peril!'s setup: build the Board, choose Solo or Teams, open the lobby.
-  // Team names and the rules wait in the lobby (rules are the last game's).
+  // Team names, more or fewer Teams, and the rules wait in the lobby (rules are the last game's).
   // With no student devices it's always Teams, with nobody in them.
   import { goto } from '$app/navigation';
   import { onBoard } from '#lib/game/peril/draft.ts';
   import { teamNames } from '#lib/game/peril/names.ts';
+  import { clampTeams, MAX_TEAMS, MIN_TEAMS } from '#lib/game/teams.ts';
   import { host } from '#lib/host.svelte.ts';
   import { perilRules, perilSetup, playsWithoutDevices, savePerilSetup } from '#lib/host/setup.ts';
   import BoardBuilder from '#lib/setup/BoardBuilder.svelte';
@@ -23,7 +24,7 @@
     const chosen = $state.snapshot(setup);
     host.createPeril({
       draft: chosen.draft,
-      settings: { ...perilRules(), teams: solo ? null : { names: teamNames(chosen.teamCount), assign: noDevices ? 'auto' : (chosen.assign ?? 'auto') } },
+      settings: { ...perilRules(), teams: solo ? null : { names: teamNames(clampTeams(chosen.teamCount)), assign: noDevices ? 'auto' : (chosen.assign ?? 'auto') } },
       noDevices,
     });
     goto('/host');
@@ -44,7 +45,7 @@
   {/if}
   {#if !solo}
     <label class="count">
-      <input type="number" min="2" max="8" bind:value={setup.teamCount} aria-label="Number of teams" />
+      <input type="number" min={MIN_TEAMS} max={MAX_TEAMS} bind:value={setup.teamCount} aria-label="Number of teams" />
       teams
     </label>
     {#if !noDevices}

@@ -1,17 +1,20 @@
 <script lang="ts">
   // Castles' waiting room. Every Team has a Castle card: students build it on
   // their phones, or (with no student devices) come up and build it here, part
-  // by part. The teacher can rename or rebuild any Castle, move students
-  // between Teams, or shuffle everyone.
+  // by part. The teacher can add or remove Teams, rename or rebuild any Castle,
+  // move students between Teams, or shuffle everyone.
   import { Dices, Hammer, Settings } from '@lucide/svelte';
   import Avatar from '../components/Avatar.svelte';
   import CastleArt, { castleTones } from '../components/CastleArt.svelte';
   import CastleBuilder from '../components/CastleBuilder.svelte';
-  import { randomParts, type CastlePatch } from '../game/castles/engine';
+  import type { CastlePatch } from '../game/castles/engine';
+  import { randomParts } from '../game/castles/parts';
   import { teamName } from '../game/peril/names';
   import { host } from '../host.svelte';
   import JoinBanner from './JoinBanner.svelte';
   import MusicButton from './MusicButton.svelte';
+  import { castlesSetup, saveCastlesSetup } from './setup';
+  import TeamCount from './TeamCount.svelte';
 
   let { onsettings }: { onsettings: () => void } = $props();
 
@@ -33,6 +36,12 @@
     builder.showModal();
   }
 
+  // One Team more or fewer; the next game's setup starts from the new number.
+  function resize(by: 1 | -1) {
+    host.runCastles((e) => (by > 0 ? e.addTeam(teamName(s.teams.map((t) => t.name))) : e.removeTeam()));
+    saveCastlesSetup({ ...castlesSetup(), teamCount: s.teams.length });
+  }
+
   // The dice: a new name and a new castle, in the Team's own colour.
   function reroll(teamId: string) {
     const others = s.teams.filter((t) => t.id !== teamId).map((t) => t.name);
@@ -44,7 +53,12 @@
     host.runCastles((e) => e.moveToTeam(playerId, teamId));
     menuFor = '';
   }
+
+  // On a short screen the builder's castle is smaller, so Done stays in view.
+  let windowHeight = $state(900);
 </script>
+
+<svelte:window bind:innerHeight={windowHeight} />
 
 {#snippet chip(p: (typeof s.players)[number])}
   <li class:away={!p.connected} draggable="true" ondragstart={() => (dragging = p.id)} ondragend={() => (dragging = '')}>
@@ -76,7 +90,8 @@
     <button class="icon-btn" onclick={onsettings} aria-label="Settings" title="Settings"><Settings size={22} /></button>
     <MusicButton size="lobby" />
     {#if !s.noDevices}<span class="count"><strong>{s.players.length}</strong> {s.players.length === 1 ? 'player' : 'players'}</span>{/if}
-    <span class="title">Castles · {s.title} · {s.teams.length} teams</span>
+    <TeamCount count={s.teams.length} onadd={() => resize(1)} onremove={() => resize(-1)} />
+    <span class="title">Castles · {s.title}</span>
     {#if !s.noDevices}<button class="ghost" disabled={!s.players.length} onclick={() => host.runCastles((e) => e.shuffleTeams())}>Shuffle teams</button>{/if}
     <button class="start" disabled={!ready} onclick={() => host.runCastles((e) => e.start())}>Start</button>
   </div>
@@ -117,10 +132,11 @@
           <button class="dice" title="Random name and castle" aria-label="Random name and castle for {castle.name}" onclick={() => reroll(castle.id)}><Dices size={20} /></button>
         </div>
         {#if s.noDevices}
-          <!-- Every team builds at once on the one screen, so each card is its own builder. -->
+          <!-- Every team builds at once on the one screen, so each card is its own builder (its dice are beside the name). -->
           <CastleBuilder
             parts={castle.parts}
             size={150}
+            random={false}
             takenColors={v.castles.filter((c) => c.id !== castle.id).map((c) => c.color)}
             onchange={(patch) => change(castle.id, patch)}
           />
@@ -144,7 +160,7 @@
     <h2 style="--tone: {castleTones[built.color].main}">{built.name}</h2>
     <CastleBuilder
       parts={built.parts}
-      size={240}
+      size={windowHeight < 800 ? 180 : 240}
       takenColors={v.castles.filter((c) => c.id !== built.id).map((c) => c.color)}
       onchange={(patch) => change(built.id, patch)}
     />

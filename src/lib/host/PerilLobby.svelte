@@ -1,7 +1,7 @@
 <script lang="ts">
   // Peril!'s waiting room. In Teams, every Team is a banner students gather
   // under: drag a name (or tap it) to move them, rename a Team by typing on
-  // its name, or shuffle everyone. With no student devices the Teams are just names:
+  // its name, add or remove a Team, or shuffle everyone. With no student devices the Teams are just names:
   // nobody joins, and the class splits up in the room.
   import Avatar from '../components/Avatar.svelte';
   import { teamName } from '../game/peril/names';
@@ -10,6 +10,8 @@
   import JoinBanner from './JoinBanner.svelte';
   import PerilRulesDialog from './PerilRulesDialog.svelte';
   import MusicButton from './MusicButton.svelte';
+  import { perilSetup, savePerilSetup } from './setup';
+  import TeamCount from './TeamCount.svelte';
 
   const s = $derived(host.peril!);
   const solo = $derived(!s.settings.teams);
@@ -19,6 +21,12 @@
 
   let rules: PerilRulesDialog;
   const start = () => s.draft && host.dealPeril(s.draft);
+
+  // One Team more or fewer; the next game's setup starts from the new number.
+  function resize(by: 1 | -1) {
+    host.runPeril((e) => (by > 0 ? e.addTeam(teamName(s.teams.map((t) => t.name))) : e.removeTeam()));
+    savePerilSetup({ ...perilSetup(), teamCount: s.teams.length });
+  }
 
   function reroll(teamId: string) {
     const others = s.teams.filter((t) => t.id !== teamId).map((t) => t.name);
@@ -72,7 +80,8 @@
     {#if !s.noDevices}<span class="count"
       ><strong>{s.players.length}</strong> {s.players.length === 1 ? 'player' : 'players'}</span
     >{/if}
-    <span class="title">Peril! · {solo ? 'Solo' : `${s.teams.length} teams`}</span>
+    {#if !solo}<TeamCount count={s.teams.length} onadd={() => resize(1)} onremove={() => resize(-1)} />{/if}
+    <span class="title">Peril!{solo ? ' · Solo' : ''}</span>
     {#if !solo && !s.noDevices}<button
         class="ghost"
         disabled={!s.players.length}
@@ -213,7 +222,7 @@
   }
   .teams {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: 1rem;
   }
   .team {

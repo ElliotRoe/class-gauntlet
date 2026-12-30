@@ -2,6 +2,8 @@ import { COUNTDOWN_MS, MAX_PLAYERS, nicknameProblem, normalizeNickname, randomId
 import { withShuffledChoices } from '../choices';
 import { cleanTyped, groupTyped, isRight, isTyped, matchKey, parseNumber, teamNumber, typedKey, voteWinner } from '../answers';
 import type { Question } from '../types';
+import { fillTeam, MAX_TEAMS, MIN_TEAMS, smallestTeam, teamToRemove } from '../teams';
+import { randomParts } from './parts';
 import {
   BUILD_MS,
   TYPED_VOTE_MS,
@@ -18,14 +20,13 @@ import {
   TOP_STYLES,
   TOWER_SHAPES,
   stampedeTarget,
-  type CastleColor,
-  type CastleParts,
   type KeepPart,
   type TowerPart,
   type CastlesPlayer,
   type CastlesSession,
   type CastlesSettings,
   type CastleTeam,
+  type CastleColor,
   type Target,
 } from './types';
 
@@ -76,20 +77,6 @@ export function castleTargets(s: CastlesSession, teamId: string): string[] {
 /** A change to a Castle: its name, and any of its three parts. */
 export type CastlePatch = { name?: string; left?: Partial<TowerPart>; middle?: Partial<KeepPart>; right?: Partial<TowerPart> };
 
-const pick = <T,>(list: readonly T[], random: () => number): T => list[Math.floor(random() * list.length)];
-
-/** A random Castle in the Team's colour, so every Team starts with something to cheer for. */
-export function randomParts(color: CastleColor, random: () => number = Math.random): CastleParts {
-  const tower = (): TowerPart => ({ shape: pick(TOWER_SHAPES, random), top: pick(TOP_STYLES, random), flag: pick(FLAG_STYLES, random), color });
-  const left = tower();
-  return {
-    left,
-    middle: { shape: pick(KEEP_SHAPES, random), top: pick(TOP_STYLES, random), flag: pick(FLAG_STYLES, random), color },
-    // Matching towers look like a castle; the Team can change either.
-    right: { ...left },
-  };
-}
-
 const ok: Result = { ok: true };
 const no = (message: string): Result => ({ ok: false, message });
 
@@ -104,6 +91,19 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return out;
 }
 
+/** A Team at the start: its own colour and a random Castle. */
+const newTeam = (name: string, color: CastleColor, random: () => number): CastleTeam => ({
+  id: randomId(random),
+  name,
+  parts: randomParts(color, random),
+  streak: 0,
+  stampedes: 0,
+  knocked: 0,
+  shield: false,
+  destroyedOrder: null,
+  landed: 0,
+});
+
 export function createCastlesSession(input: {
   code: string;
   title: string;
@@ -116,18 +116,7 @@ export function createCastlesSession(input: {
 }): CastlesSession {
   const clock = input.clock ?? systemClock;
   const settings = { ...DEFAULT_CASTLES_SETTINGS, ...input.settings };
-  // Each Team starts with its own colour and a random Castle.
-  const teams: CastleTeam[] = input.teamNames.map((name, i) => ({
-    id: randomId(clock.random),
-    name,
-    parts: randomParts(CASTLE_COLORS[i % CASTLE_COLORS.length], clock.random),
-    streak: 0,
-    stampedes: 0,
-    knocked: 0,
-    shield: false,
-    destroyedOrder: null,
-    landed: 0,
-  }));
+  const teams = input.teamNames.map((name, i) => newTeam(name, CASTLE_COLORS[i % CASTLE_COLORS.length], clock.random));
   return {
     mode: 'castles',
     version: 1,
@@ -244,13 +233,7 @@ export class CastlesEngine {
   // ── Teams ──────────────────────────────────────────────────────────────
 
   private smallestTeam(): string | null {
-    let smallest: string | null = null;
-    let fewest = Infinity;
-    for (const team of this.session.teams) {
-      const count = this.members(team.id).length;
-      if (count < fewest) [smallest, fewest] = [team.id, count];
-    }
-    return smallest;
+    return smallestTeam(this.session.teams, this.session.players);
   }
 
   /** Puts a student on a Team; a Team that gets its first member after the start joins the end of the turn order. */
@@ -274,6 +257,39 @@ export class CastlesEngine {
     const player = this.player(playerId);
     if (!player || !this.team(teamId)) return no('There’s no such team.');
     this.placeOn(player, teamId);
+    return this.changed();
+  }
+
+  /**
+   * Adds a Team in the lobby, in a colour no other Team has. Where the game
+   * places students, just enough of them move over to keep the Teams even;
+   * where students choose, it waits for them.
+   */
+  addTeam(name: string): Result {
+    const s = this.session;
+    if (s.phase !== 'LOBBY') return no('Teams are set once the game starts.');
+    if (s.teams.length >= MAX_TEAMS) return no(`A game has at most ${MAX_TEAMS} teams.`);
+    const color = CASTLE_COLORS.find((c) => !s.teams.some((t) => teamColor(t) === c))!;
+    const team = newTeam(name, color, this.clock.random);
+    s.teams.push(team);
+    if (s.settings.assign === 'auto') fillTeam(team, s.teams, s.players);
+    return this.changed();
+  }
+
+  /**
+   * Removes a Team in the lobby: the one with the fewest students, the newest
+   * of those. Its students join the smallest Teams, or choose again where
+   * students choose.
+   */
+  removeTeam(): Result {
+    const s = this.session;
+    if (s.phase !== 'LOBBY') return no('Teams are set once the game starts.');
+    if (s.teams.length <= MIN_TEAMS) return no(`A game needs at least ${MIN_TEAMS} teams.`);
+    const gone = teamToRemove(s.teams, s.players);
+    const moving = this.members(gone.id);
+    s.teams = s.teams.filter((t) => t !== gone);
+    for (const player of moving) player.teamId = null;
+    if (s.settings.assign === 'auto') for (const player of moving) player.teamId = this.smallestTeam();
     return this.changed();
   }
 
