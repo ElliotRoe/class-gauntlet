@@ -88,6 +88,8 @@ export const scenes: Scene[] = [
       game.bank = 140;
       game.classStreak = 2;
       engine.openQuestion();
+      // Previews show the question itself, not the Countdown before it.
+      if (engine.counting) engine.skipCountdown();
       return { engine };
     },
     play: (engine) => ({ steps: [() => (engine as Engine).lock()] }),
@@ -103,6 +105,8 @@ export const scenes: Scene[] = [
       engine.startGame();
       engine.session.game!.strikes = 1;
       engine.openQuestion();
+      // Previews show the question itself, not the Countdown before it.
+      if (engine.counting) engine.skipCountdown();
       engine.lock();
       engine.showToOne();
       return { engine };
@@ -110,7 +114,8 @@ export const scenes: Scene[] = [
     // The champion misses on their last Chance: the round ends (confetti), then the Scoreboard, then the end.
     play: (engine) => {
       const e = engine as Engine;
-      return { steps: [() => e.answerForOne(0), () => e.reveal(), () => e.next(), () => e.endSession()], ms: 2600 };
+      // Long enough after the reveal for the right answer to hold (Arena's REVEAL_HOLD_MS) and the round-over panel to be read.
+      return { steps: [() => e.answerForOne(0), () => e.reveal(), () => e.next(), () => e.endSession()], ms: 4500 };
     },
   },
   {

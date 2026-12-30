@@ -13,8 +13,10 @@
   import { sheetUrl } from '../art/sheets';
   import CastleBuilder from './CastleBuilder.svelte';
   import { stampedeAt } from '../game/castles/types';
+  import TypedAnswer from './TypedAnswer.svelte';
+  import PhoneCountdown from './PhoneCountdown.svelte';
 
-  let { view, seconds }: { view: CastlesView; seconds: number | null } = $props();
+  let { view, seconds, countdownEnds }: { view: CastlesView; seconds: number | null; countdownEnds?: number | null } = $props();
 
   const me = $derived(view.me!);
   const open = $derived(view.open);
@@ -35,10 +37,31 @@
 
 
   const ours = (teamId: string | null | undefined) => !!teamId && teamId === me.teamId;
+  const bricksWord = (n: number) => (n === 1 ? 'One brick' : `${['Zero', 'One', 'Two', 'Three', 'Four'][n] ?? n} bricks`);
+  const incoming = (weapon: string | null, team: string | null, target: string | null) =>
+    weapon === 'stampede' ? `${team}: STAMPEDE at ${target}!` : weapon === 'rogues' ? `${team} charge ${target}!` : weapon === 'arrow' ? `${team} loose an arrow at ${target}…` : `${team} fire at ${target}…`;
+  /**
+   * What a Team that isn't answering should do. The Steal only ever goes to the next Team, once:
+   * the Team that just missed (the turn's own Team, during the Steal) watches, and only the Team
+   * after the one answering can hope for a Steal.
+   */
+  const stealHint = $derived.by(() => {
+    if (!open) return '';
+    if (open.steal) return me.teamId === open.turnTeamId ? `${open.answeringName} is trying to steal it. Watch the big screen.` : 'Watch the big screen.';
+    const order = view.order.filter((id) => view.castles.find((c) => c.id === id)?.inGame);
+    const at = order.indexOf(open.answeringTeamId);
+    const next = at >= 0 ? order[(at + 1) % order.length] : null;
+    return next === me.teamId ? 'Work it out too: you might get the Steal!' : 'Work it out too!';
+  });
+  /** After a castle falls: the one left standing, if only one is. */
+  const lastStanding = $derived.by(() => {
+    const up = view.castles.filter((c) => c.inGame && !c.rogue);
+    return up.length === 1 ? up[0] : null;
+  });
   const mood = $derived.by(() => {
     const r = open?.result;
     if (phase === 'CHOOSING' && ours(open?.earned?.teamId)) return 'good';
-    if (phase !== 'RESULT' || !r) return 'night';
+    if (phase !== 'RESULT' || !r || r.incoming) return 'night';
     if (r.kind === 'knocked' && castleOf(me.teamId)?.name === r.targetName) return 'bad';
     if (r.teamName && r.teamName === mine?.name) return 'good';
     return 'night';
@@ -55,7 +78,7 @@
     <span class="me">{me.nickname}</span>
     {#if mine}<span class="tag">{mine.name}</span>{/if}
     <span class="spacer"></span>
-    {#if seconds !== null && (phase === 'ANSWERING' || phase === 'CHOOSING')}<span class="secs">{seconds}</span>{/if}
+    {#if seconds !== null && (phase === 'CHOOSING' || (phase === 'ANSWERING' && open?.countdownMs == null))}<span class="secs">{seconds}</span>{/if}
     {#if mine && phase !== 'LOBBY'}<span class="bricks">{#if mine.rogue}Rogues{:else}{mine.bricksLeft} <Sprite name="brick" scale={2} class="brick" />{/if}</span>{/if}
   </header>
 
@@ -117,6 +140,49 @@
           {#if mine}<span class="rising"><CastleArt parts={mine.parts} size={144} /></span>{/if}
         </div>
       </div>
+    {:else if phase === 'ANSWERING' && open && open.countdownMs !== null}
+      <PhoneCountdown ends={countdownEnds} />
+    {:else if phase === 'ANSWERING' && open && open.kind}
+      {@const ourTurn = me.teamId === open.answeringTeamId}
+      <p class="call">
+        {ourTurn ? (open.steal ? 'Steal it! One brick if you’re right.' : 'Your turn!') : open.steal ? `Steal: ${open.answeringName}` : `${open.answeringName}’s turn`}
+      </p>
+      {#if ourTurn && open.step === 'voting' && open.options}
+        <div class="prompt typed small"><Rich rich={open.rich?.prompt} text={open.prompt} /></div>
+        <p class="note">Vote for your team’s answer. Most votes wins; a tie goes to the one typed first.</p>
+        <div class="options" role="group" aria-label="Your team’s answers">
+          {#each open.options as option (option.key)}
+            <button class="option" class:picked={me.myPick === option.key} aria-pressed={me.myPick === option.key} onclick={() => student.castlePick(option.key)}>
+              <span class="said">{option.text}</span>
+              {#if option.count > 1}<span class="times">typed ×{option.count}</span>{/if}
+              {#if open.pickTally?.[option.key]}<em>{open.pickTally[option.key]}</em>{/if}
+            </button>
+          {/each}
+        </div>
+        <p class="note">{open.voted} of {open.voters} have voted.</p>
+      {:else if ourTurn && open.step === 'checking'}
+        <div class="moment">
+          <h1>Checking your answer…</h1>
+          <p>Your teacher is looking at what your team said.</p>
+        </div>
+      {:else if ourTurn && me.canAnswer}
+        <div class="prompt typed"><Rich rich={open.rich?.prompt} text={open.prompt} /></div>
+        {#if open.missedText}<p class="note">{open.steal ? 'The other team said' : 'Said'} <s>{open.missedText}</s>, which was wrong.</p>{/if}
+        {#key `${open.answeringTeamId}:${open.prompt}`}
+          <TypedAnswer
+            kind={open.kind}
+            sent={me.myText}
+            onsend={(text) => student.castleTyped(text)}
+            hint={open.kind === 'short' ? 'Everyone on your team types. Then you vote on what you typed.' : 'Your team’s answer is the number most of you type.'}
+          />
+        {/key}
+        <p class="note">{open.voted} of {open.voters} have answered.</p>
+      {:else}
+        <div class="prompt typed"><Rich rich={open.rich?.prompt} text={open.prompt} /></div>
+        <p class="note">
+          {open.step === 'voting' ? `${open.answeringName} is voting…` : open.step === 'checking' ? 'Checking the answer…' : `${open.answeringName} is typing… ${stealHint}`}
+        </p>
+      {/if}
     {:else if phase === 'ANSWERING' && open}
       {#if me.canAnswer}
         <p class="call">{open.steal ? 'Steal it! One brick if you’re right.' : 'Your turn!'}</p>
@@ -148,7 +214,7 @@
             <li class:out={open.crossedOut === i}><strong>{letter(i)}</strong> <Rich rich={open.rich?.choices[i]} {text} /></li>
           {/each}
         </ol>
-        <p class="note">Work it out too: you might get the Steal!</p>
+        <p class="note">{stealHint}</p>
       {/if}
     {:else if phase === 'CHOOSING' && open}
       {#if me.canChoose}
@@ -187,7 +253,7 @@
         <div class="moment">
           <h1>{open.earned?.teamName} got it</h1>
           <p>…and {open.canShield ? 'are choosing a castle, or their Shield' : 'are choosing a castle'}.</p>
-          {#if open.correct !== null}<p>The answer: {letter(open.correct)}. <Rich rich={open.rich?.choices[open.correct]} text={open.choices[open.correct]} /></p>{/if}
+          {#if open.answerText}<p>The answer: <b>{open.answerText}</b></p>{:else if open.correct !== null && open.correct >= 0}<p>The answer: {letter(open.correct)}. <Rich rich={open.rich?.choices[open.correct]} text={open.choices[open.correct]} /></p>{/if}
         </div>
       {/if}
     {:else if phase === 'RESULT' && open}
@@ -201,13 +267,19 @@
           <h1>Nobody got it</h1>
         {:else if r?.kind === 'shield'}
           <h1>{r.teamName === mine?.name ? 'Shield up!' : `${r.teamName} raised a Shield`}</h1>
+        {:else if r?.incoming}
+          <!-- The attack is still crossing the field on the big screen: its outcome shows when it lands there. -->
+          <h1>{incoming(r.weapon, r.teamName, r.targetName)}</h1>
+          <p>Watch the big screen…</p>
         {:else if r?.kind === 'blocked'}
           <h1>{r.targetName}’s Shield held!</h1>
         {:else if r}
+          {@const target = castleOf(r.targetId)}
           <h1 class="shout">{r.destroyed ? `${r.targetName}’s castle fell!` : `${r.teamName} hit ${r.targetName}`}</h1>
-          <p>{r.bricks === 2 ? 'Two bricks' : 'One brick'} knocked out.</p>
+          <p>{r.weapon === 'stampede' ? 'Stampede! ' : ''}{bricksWord(r.bricks)} knocked out.{target && !r.destroyed ? ` ${target.name}: ${target.bricksLeft} left.` : ''}</p>
+          {#if r.destroyed && lastStanding}<p><b>{lastStanding.id === me.teamId ? 'Your castle' : lastStanding.name}</b> is the last castle standing!</p>{/if}
         {/if}
-        {#if open.correct !== null}<p>The answer: {letter(open.correct)}. <Rich rich={open.rich?.choices[open.correct]} text={open.choices[open.correct]} /></p>{/if}
+        {#if open.answerText}<p>The answer: <b>{open.answerText}</b></p>{:else if open.correct !== null && open.correct >= 0}<p>The answer: {letter(open.correct)}. <Rich rich={open.rich?.choices[open.correct]} text={open.choices[open.correct]} /></p>{/if}
         </div>
         <div class="land">
           {#if mine}
@@ -283,12 +355,13 @@
     left: 0;
     animation: drift 90s steps(240) infinite linear;
   }
+  /* Both clouds keep to a strip of sky above the words (which start 4.5rem down), never crossing the heading. */
   .scene :global(.cloud.a) {
-    top: 18%;
+    top: 0.5rem;
     animation-delay: -30s;
   }
   .scene :global(.cloud.b) {
-    top: 34%;
+    top: 2.4rem;
     animation-duration: 140s;
     animation-delay: -95s;
   }
@@ -311,7 +384,7 @@
     align-content: end;
     justify-items: center;
     gap: 0.6rem;
-    padding: 3.5rem 1rem 0.5rem;
+    padding: 4.5rem 1rem 0.5rem;
     text-shadow: 0 2px 0 rgb(30 22 38 / 0.45);
   }
   .moment.scene .words p {
@@ -508,6 +581,60 @@
     font-family: var(--display);
     font-size: 1.8rem;
     text-align: center;
+  }
+  .prompt.typed {
+    --picture-max: 22vh;
+    max-height: 42vh;
+    overflow-y: auto;
+    font-size: 1.1rem;
+  }
+  .prompt.typed.small {
+    --picture-max: 14vh;
+    max-height: 26vh;
+  }
+  .options {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 3.6rem;
+    padding: 0.6rem 0.9rem;
+    border: 3px solid transparent;
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .option.picked {
+    border-color: var(--or);
+    background: #fff3c4;
+  }
+  .option .said {
+    flex: 1;
+    font-weight: 800;
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+  }
+  .option .times {
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .option em {
+    font-style: normal;
+    font-weight: 800;
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 999px;
+    min-width: 1.8rem;
+    text-align: center;
+    padding: 0.1rem 0.5rem;
   }
   .prompt {
     --picture-max: 26vh;

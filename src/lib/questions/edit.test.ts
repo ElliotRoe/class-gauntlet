@@ -53,3 +53,20 @@ test('a real picture isn’t a Picture Note, even with no description', () => {
   expect(needsPicture(q({ rich: { prompt: picture, choices: [fromPlain('54'), fromPlain('56')] } }))).toBe(false);
   expect(needsPicture(q({ prompt: 'Which is it? [picture]' }))).toBe(true);
 });
+
+test('a Short Answer needs an Accepted Answer, and keeps them tidied, without choices', () => {
+  const short = q({ kind: 'short', choices: ['left', 'over'], correct: 0, accepted: [' Abe  Lincoln ', 'abe lincoln!', '', 'Lincoln'] });
+  expect(cleanQuestion(short)).toEqual({ id: 'q', prompt: 'What is 7 × 8?', kind: 'short', choices: [], correct: -1, accepted: ['Abe Lincoln', 'Lincoln'] });
+  expect(questionProblems(cleanQuestion(short))).toEqual([]);
+  expect(questionProblems(cleanQuestion(q({ kind: 'short', accepted: [' ', '!'] })))).toEqual(['Add an Accepted Answer.']);
+  expect(questionProblems(cleanQuestion(q({ kind: 'short', prompt: '', accepted: [] })))).toEqual(['Write the question.', 'Add an Accepted Answer.']);
+});
+
+test('a Number Answer needs a number, and keeps a Margin only when there is one', () => {
+  const number = q({ kind: 'number', numbers: [{ value: 0.5, margin: -0.1 }, { value: 2, margin: 0 }, { value: NaN }] });
+  expect(cleanQuestion(number)).toEqual({ id: 'q', prompt: 'What is 7 × 8?', kind: 'number', choices: [], correct: -1, numbers: [{ value: 0.5, margin: 0.1 }, { value: 2 }] });
+  expect(questionProblems(cleanQuestion(q({ kind: 'number', numbers: [] })))).toEqual(['Type the correct number.']);
+  // Its rich text keeps no choices.
+  const rich = cleanQuestion(q({ kind: 'number', numbers: [{ value: 3 }], rich: { prompt: math('x^2 = 9'), choices: [fromPlain('a')] } }));
+  expect(rich.rich).toEqual({ prompt: math('x^2 = 9'), choices: [] });
+});

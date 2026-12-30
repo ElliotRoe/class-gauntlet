@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The pixel Shield over a Castle (56×50 art px, drawn 4 px left and
-  // 3 px above the castle's 48×48 canvas). It rises once, then shimmers; each
+  // The pixel Shield over a Castle (88×84 art px, drawn 8 px left of and
+  // 5 px above the castle's 72×72 canvas). It rises once, then shimmers; each
   // blocked attack flashes it with the hit frames.
   import { frameCss, playFrames, sheet, tagRange } from '../art/sheets';
 

@@ -294,19 +294,19 @@ test('reads Test Parrot’s packages, one set per bank, leaving out what it can�
         ['Which organelle releases energy from food?', ['Nucleus', 'Mitochondrion', 'Ribosome', 'Vacuole'], 1],
         ['What surrounds every cell?', ['Cell wall', 'Chloroplast', 'Cell membrane', 'Cytoplasm'], 2],
         ['Plant cells have chloroplasts.', ['True', 'False'], 0],
+        ['Explain why cells divide.', [], -1],
       ],
     ],
   ]);
-  expect(one.errors).toEqual([
-    'Question 4: it is matching, and Class Gauntlet plays only multiple choice with one right answer.',
-    'Question 5: it is short answer, and Class Gauntlet plays only multiple choice with one right answer.',
-  ]);
+  // A short answer is a Short Answer, its Suggested Answer the Accepted Answer.
+  expect(one.sets[0].questions[3]).toMatchObject({ kind: 'short', accepted: ['To grow and to repair damaged tissue.'] });
+  expect(one.errors).toEqual(['Question 4: it is matching, and Class Gauntlet plays only Multiple Choice, Short Answer and Number Answer.']);
   const several = await readBankFile({ name: 'several-banks.json', bytes: await fixture('several-banks.json') });
   expect(several.sets.map((s) => [s.title, s.questions.length])).toEqual([
-    ['Cells', 3],
+    ['Cells', 4],
     ['Forces', 1],
   ]);
-  expect(several.errors.at(-1)).toBe('Question 2 in “Forces”: it is short answer, and Class Gauntlet plays only multiple choice with one right answer.');
+  expect(several.errors.at(-1)).toBe('Question 2 in “Forces”: it is a short answer question with no answer given, so a typed answer has nothing to match.');
 });
 
 test('reads Test Parrot’s records: multiple choice, true/false with its Topics, and nothing from matching', async () => {
@@ -320,8 +320,8 @@ test('reads Test Parrot’s records: multiple choice, true/false with its Topics
   const matching = await readBankFile({ name: 'matching.json', bytes: await fixture('matching.json') });
   expect(matching.sets).toEqual([]);
   expect(matching.errors).toEqual([
-    'Question 1: it is matching, and Class Gauntlet plays only multiple choice with one right answer.',
-    'Question 2: it is matching, and Class Gauntlet plays only multiple choice with one right answer.',
+    'Question 1: it is matching, and Class Gauntlet plays only Multiple Choice, Short Answer and Number Answer.',
+    'Question 2: it is matching, and Class Gauntlet plays only Multiple Choice, Short Answer and Number Answer.',
   ]);
 });
 
@@ -434,12 +434,50 @@ test('questions Class Gauntlet can’t play are named; a version it can’t read
   expect(read.errors).toEqual([
     'Question 1: it has 5 answer choices, and Class Gauntlet plays 2 to 4.',
     'Question 2: no answer choice is marked right.',
-    'Question 3: it has more than one right answer, and Class Gauntlet plays only multiple choice with one.',
-    'Question 4: it is fill in the blank, and Class Gauntlet plays only multiple choice with one right answer.',
+    'Question 3: it has more than one right answer, and Class Gauntlet plays Multiple Choice with only one.',
+    'Question 4: it is fill in the blank, and Class Gauntlet plays only Multiple Choice, Short Answer and Number Answer.',
     'Question 5: two answer choices are the same.',
   ]);
   record.formatVersion = '0.11.0';
   const newer = await readBankFile({ name: 'newer.json', bytes: new TextEncoder().encode(JSON.stringify(record)) });
   expect(newer.sets).toEqual([]);
   expect(newer.errors).toEqual(['“Minimal Multiple Choice” is a Test Parrot Question Bank of version 0.11.0, and Class Gauntlet reads versions 0.1.0 to 0.10.0.']);
+});
+
+test('Short Answers and Number Answers travel as Test Parrot short answers, and come back as they went in', async () => {
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  const validateRecord = ajv.compile(await json('question-bank-0.10.0.schema.json'));
+  const set: QuestionBank = {
+    id: 'b',
+    title: 'Typed',
+    updatedAt: 1,
+    questions: [
+      { id: 's', prompt: 'Who wrote the Declaration of Independence?', kind: 'short', choices: [], correct: -1, accepted: ['Thomas Jefferson', 'Jefferson'], explanation: 'He drafted it in 1776.', topics: ['history'] },
+      { id: 'n', prompt: 'About how tall is the Eiffel Tower, in meters?', kind: 'number', choices: [], correct: -1, numbers: [{ value: 330, margin: 10 }] },
+      { id: 'm', prompt: 'Name a number between 2 and 5.', kind: 'number', choices: [], correct: -1, numbers: [{ value: 3 }, { value: -0.5, margin: 0.25 }, { value: 1200 }] },
+    ],
+  };
+  const bytes = await writeBankFile(set, async () => null);
+  const { record } = await unzip(bytes);
+  expect(validateRecord(record) ? [] : validateRecord.errors).toEqual([]);
+  const [short, number, several] = record.bank.questions;
+  // Test Parrot's own fields: a short answer, its Suggested Answer what its answer key prints.
+  expect(short).toMatchObject({ type: 'short-answer', suggestedAnswer: { type: 'document', content: [paragraph(text('Thomas Jefferson'))] }, topics: ['history'] });
+  expect(short.choices).toBeUndefined();
+  expect(short.classGauntlet.accepted).toEqual(['Thomas Jefferson', 'Jefferson']);
+  expect(number).toMatchObject({ type: 'short-answer', suggestedAnswer: { content: [paragraph(text('330 (± 10)'))] }, classGauntlet: { numbers: [{ value: 330, margin: 10 }] } });
+  expect(several.suggestedAnswer.content).toEqual([paragraph(text('3 or −0.5 (± 0.25) or 1,200'))]);
+
+  const back = await readBankFile({ name: 'Typed.parrot.zip', bytes });
+  expect(back.errors).toEqual([]);
+  expect(back.sets.map(withoutIds)).toEqual([withoutIds(set)]);
+
+  // Saved again by Test Parrot, which keeps no classGauntlet fields: the Suggested Answers are read instead.
+  for (const q of record.bank.questions) delete q.classGauntlet;
+  const bare = await readBankFile({ name: 'bare.json', bytes: new TextEncoder().encode(JSON.stringify(record)) });
+  expect(bare.sets[0].questions.map((q) => [q.kind, q.accepted ?? q.numbers])).toEqual([
+    ['short', ['Thomas Jefferson']],
+    ['number', [{ value: 330, margin: 10 }]],
+    ['number', [{ value: 3 }, { value: -0.5, margin: 0.25 }, { value: 1200 }]],
+  ]);
 });

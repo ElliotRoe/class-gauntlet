@@ -6,6 +6,7 @@
   import Rich from '../rich/Rich.svelte';
   import { Check, ClipboardPaste, Download, FileUp, ImagePlus, Sparkles, X } from '@lucide/svelte';
   import { FORMATS } from '@teacherdotdev/question-commons';
+  import { answerText, KIND_LABEL } from '../game/answers';
   import type { QuestionBank } from '../game/types';
   import { plural } from '../words';
   import { aiInstructions, downloadCsv, templateCsv } from './csv';
@@ -170,9 +171,13 @@
                 <li>
                   {#if needsPicture(q)}<span class="picture-badge"><ImagePlus size={13} aria-hidden="true" /> Needs a Picture</span>{/if}
                   <div class="prompt"><Rich rich={q.rich?.prompt} text={q.prompt} /></div>
-                  <ul class="choices">
-                    {#each q.choices as c, ci (ci)}<li class:right={ci === q.correct}><Rich rich={q.rich?.choices[ci]} text={c} /></li>{/each}
-                  </ul>
+                  {#if q.kind}
+                    <ul class="choices"><li class="kind">{KIND_LABEL[q.kind]}</li><li class="right">{answerText(q)}</li></ul>
+                  {:else}
+                    <ul class="choices">
+                      {#each q.choices as c, ci (ci)}<li class:right={ci === q.correct}><Rich rich={q.rich?.choices[ci]} text={c} /></li>{/each}
+                    </ul>
+                  {/if}
                 </li>
               {/each}
             </ol>
@@ -541,6 +546,11 @@
     background: var(--good-wash);
     color: var(--good);
     font-weight: 700;
+  }
+  .choices li.kind {
+    background: none;
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
   }
   footer {
     display: flex;

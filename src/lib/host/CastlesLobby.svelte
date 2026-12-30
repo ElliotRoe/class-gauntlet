@@ -99,7 +99,8 @@
     </section>
   {/if}
 
-  <div class="castles">
+  <!-- More than four Teams: shorter cards (the castle beside its name, Build button and players), so both rows fit with every control. -->
+  <div class="castles" class:compact={!s.noDevices && v.castles.length > 4} style="--cols: {Math.ceil(v.castles.length / 2)}">
     {#each v.castles as castle (castle.id)}
       <section
         class="card"
@@ -125,7 +126,7 @@
           />
         {:else}
           <button class="stage" onclick={() => build(castle.id)} aria-label="Build {castle.name}’s castle">
-            <CastleArt parts={castle.parts} size={150} label="{castle.name}’s castle" />
+            <CastleArt parts={castle.parts} size={!s.noDevices && v.castles.length > 4 ? 144 : 150} label="{castle.name}’s castle" />
           </button>
           <button class="build" onclick={() => build(castle.id)}><Hammer size={18} /> Build</button>
           <ul class="players">
@@ -287,6 +288,43 @@
     color: var(--ink);
     border: 4px solid var(--tone);
     box-shadow: var(--shadow-lift);
+  }
+  .castles.compact {
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  }
+  @media (max-width: 1100px) {
+    .castles.compact {
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    }
+  }
+  .compact .card {
+    grid-template-columns: auto 1fr;
+    grid-template-areas: 'name name' 'art build' 'art players' 'art waiting';
+    align-items: center;
+    justify-items: center;
+    gap: 0.3rem 0.5rem;
+    padding: 0.6rem 0.8rem;
+  }
+  .compact .name-row {
+    grid-area: name;
+  }
+  .compact .name {
+    font-size: 1.4rem;
+  }
+  .compact .stage {
+    grid-area: art;
+    padding: 0;
+  }
+  .compact .build {
+    grid-area: build;
+    align-self: end;
+  }
+  .compact .players {
+    grid-area: players;
+    align-self: start;
+  }
+  .compact .waiting {
+    grid-area: waiting;
   }
   .card.empty {
     opacity: 0.6;

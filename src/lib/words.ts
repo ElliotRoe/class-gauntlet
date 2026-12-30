@@ -7,7 +7,7 @@ export const roleName: Record<Role, string> = {
   crowd: 'Comeback Crew',
 };
 
-export const helpName = { poll: 'Poll the Class', ask: 'Ask Two', trust: 'Go with the Class' } as const;
+export const helpName = { poll: 'Ask the Class', ask: 'Ask Two', trust: 'Go with the Class' } as const;
 export const helpBlurb = {
   poll: 'Pick an answer and see how many classmates chose it',
   ask: 'Two classmates explain their answers out loud',

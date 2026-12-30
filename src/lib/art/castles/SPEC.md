@@ -15,8 +15,12 @@ Read `../STYLE.md` and `STYLE.md` first. Every sprite is drawn by code in `tools
 >   finial at cols 12–13; tower tops peak at row 16, or row 19 for battlements.
 > - Flags are 15×15, pole in column 1, pivot (1,14). The mound is 78×18 at castle (−3,64).
 > - The cannon mount is 30×57 at castle x 21, pivot (15,1); the barrel is 42×42 ×24, pivot (21,21).
->   The shield is 84×75 at castle (−6,−5).
-> - People: guard 10×15, peek 8×6, villagers 8×12, Rogue 18×21, horse 36×27, herald 21×24.
+>   The shield is 88×84 at castle (−8,−5), enclosing the whole castle and its foot.
+> - People: guard 10×15, peek 8×6, villagers 8×12, Rogue 18×21, horse 36×27, herald 21×24, archer 21×24.
+> - Glow: glow-ring 120×34, centred on the castle's foot (castle row 68): one ring round the mound, shown
+>   as its back half behind the castle and its front half over it (also, still, in sky blue, as the
+>   marker on each Castle that may be hit).
+> - The slim tower carries a 2-px recessed wall (cols 19–20) joining its shaft to the keep.
 > - field 480×270; field-wide 720×405, whose region x 120–599, y 68–337 is the field exactly.
 
 Check your sprites with cosprite's CLI:
@@ -72,6 +76,9 @@ bottom centre.
   Frames 0–3 `gallop` (80 ms), 4 `rear` (when it hits the wall). Pivot at the hooves' centre.
 - `characters/herald.sprite.json`: **14×16**, the herald with a war horn and a team banner hanging from
   it. Frames 0 `idle`, 1–3 `blow` (raise, blast, blast with cheeks puffed, 150 ms), tag each.
+- `characters/archer.sprite.json`: 21×24 (added later, at the 1.5× resolution), the herald's cap and
+  tunic with a longbow. Frames 0 `ready`, 1–2 `draw`, 3 `loose`; pivot (6, 23). He rises on the
+  battlements of the tower nearer the target, so the Arrow leaves his bow against open sky.
 
 ## D. Weapons and effects (`props/`, `effects/`), agent D
 - `props/cannon-mount.sprite.json`: **20×38**, 1 frame: the wooden lifting arm (vector

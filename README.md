@@ -11,7 +11,7 @@ A serverless rebuild of an [open-source EdTech-a-thon project](https://github.co
 3. A spotlight sweeps the room and lands on the **challenger** (or the teacher picks one). Everyone else is **the class**.
 4. **The class answers first** on their phones. The question is hidden from the challenger and from the big screen.
 5. **Then the challenger** sees the question and answers, on their phone or by tapping the big screen at the front of the room. Once per round each, they can use a lifeline:
-   - **Poll the Class**: see how many in the class chose an answer.
+   - **Ask the Class**: see how many in the class chose an answer.
    - **Ask Two**: one classmate who was right and one who wasn't explain out loud (+5 each).
    - **Go with the Class**: lock in the most popular answer.
 6. **The reveal:** if the challenger is right, classmates who missed fall to the **Comeback Crew** (they keep answering and scoring) and the **Prize Pot** grows by 20 each. If the challenger is wrong, they lose a chance. When most of the class gets three in a row right, the class earns a **Rescue**: they vote one of the Comeback Crew back into the class.

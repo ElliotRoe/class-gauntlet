@@ -8,6 +8,8 @@
   import AnswerBlock from './AnswerBlock.svelte';
   import Avatar from './Avatar.svelte';
   import Shape from './Shape.svelte';
+  import TypedAnswer from './TypedAnswer.svelte';
+  import PhoneCountdown from './PhoneCountdown.svelte';
 
   let { view, seconds }: { view: ClassicView; seconds: number | null } = $props();
 
@@ -33,14 +35,29 @@
         <h1>You’re in!</h1>
         <p>See your name on the screen?</p>
       </div>
+    {:else if view.phase === 'QUESTION' && view.countdownMs !== null}
+      <PhoneCountdown />
     {:else if view.phase === 'QUESTION' && q}
-      {#if me.canAnswer}
-        <div class="prompt"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></div>
+      {#if me.canAnswer && q.kind}
+        <div class="prompt typed"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></div>
+        {#key q.number}
+          <TypedAnswer kind={q.kind} sent={me.text} onsend={(text) => student.classicTyped(text)} />
+        {/key}
+      {:else if me.canAnswer}
+        <div class="prompt" class:long={(q.prompt ?? '').length > 200}><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></div>
         <div class="pad" class:four={q.choices.length === 4}>
           {#each q.choices as text, i (i)}
-            <AnswerBlock index={i} {text} rich={q.rich?.choices[i]} big onclick={() => student.classicAnswer(i)} />
+            <AnswerBlock
+              index={i}
+              {text}
+              rich={q.rich?.choices[i]}
+              big
+              state={me.answer === null ? 'idle' : me.answer === i ? 'chosen' : 'faded'}
+              onclick={() => student.classicAnswer(i)}
+            />
           {/each}
         </div>
+        {#if me.answer !== null}<p class="changeable">Locked in. Tap another to change it until time’s up.</p>{/if}
       {:else}
         <div class="moment">
           {#if me.answer !== null}<div class="stamp"><Shape index={me.answer} size={72} /></div>{/if}
@@ -48,6 +65,11 @@
           <p>{me.answer !== null ? `${q.answered} of ${q.answering} answered` : 'You’ll answer the next question.'}</p>
         </div>
       {/if}
+    {:else if view.phase === 'CHECKING'}
+      <div class="moment">
+        <h1>Checking answers…</h1>
+        <p>Your teacher is looking over what everyone typed.</p>
+      </div>
     {:else if view.phase === 'REVEAL' && q}
       <div class="moment">
         {#if me.right === null}
@@ -55,7 +77,9 @@
         {:else}
           <h1 class="shout">{me.right ? 'Correct!' : 'Not quite'}</h1>
         {/if}
-        {#if q.correct !== null}<p>The answer was <b>{letter(q.correct)}: <Rich rich={q.rich?.choices[q.correct]} text={q.choices[q.correct]} /></b></p>{/if}
+        {#if q.kind && me.text}<p>You typed <b>{me.text}</b></p>{/if}
+        {#if q.answerText}<p>The answer was <b>{q.answerText}</b></p>{/if}
+        {#if q.correct !== null && q.correct >= 0}<p>The answer was <b>{letter(q.correct)}: <Rich rich={q.rich?.choices[q.correct]} text={q.choices[q.correct]} /></b></p>{/if}
         {#if q.explanation}<p class="note"><Rich rich={q.rich?.explanation} text={q.explanation} /></p>{/if}
       </div>
     {:else}
@@ -159,6 +183,23 @@
     border-radius: 50%;
     background: rgb(0 0 0 / 0.18);
   }
+  .changeable {
+    margin: 0;
+    text-align: center;
+    font-size: 0.95rem;
+    color: rgb(255 250 243 / 0.9);
+  }
+  /* A long question in smaller type, so the picture and the answers come into view sooner. */
+  .prompt.long {
+    --picture-max: 26vh;
+    font-size: 1.05rem;
+  }
+  .prompt.typed {
+    --picture-max: 22vh;
+    max-height: 42vh;
+    overflow-y: auto;
+    font-size: 1.1rem;
+  }
   .prompt {
     --picture-max: 30vh;
     background: var(--paper);
@@ -182,12 +223,19 @@
   .pad :global(.block) {
     min-height: 5.5rem;
     flex-direction: column;
+    /* Stacked in a column: wrapping would set the shape and a long answer side by side. */
+    flex-wrap: nowrap;
     justify-content: center;
     text-align: center;
     gap: 0.5rem;
   }
+  .pad :global(.block .mark) {
+    flex: none;
+  }
   .pad :global(.block .text) {
     flex: none;
+    align-self: stretch;
+    text-align: center;
     font-size: 1.5rem;
   }
 </style>

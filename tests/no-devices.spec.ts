@@ -49,7 +49,7 @@ test('Champion with no student devices: no peeking, the Class Majority, a tapped
   await expect(teacher.locator('.question')).toHaveCount(0);
 
   await teacher.getByRole('button', { name: /Show Ana the question/ }).click();
-  await teacher.getByRole('button', { name: 'Poll the Class' }).click();
+  await teacher.getByRole('button', { name: 'Ask the Class' }).click();
   await expect(teacher.getByText('most of the class chose B')).toBeVisible();
   await teacher.getByRole('button', { name: /^A: / }).click();
   await expect(teacher.locator('.verdict')).toBeVisible({ timeout: 10_000 });
@@ -112,6 +112,8 @@ test('Classic with no student devices: a class review the teacher paces, with no
   await expect(teacher.getByText(/got it right/)).toHaveCount(0);
   await teacher.keyboard.press('PageDown');
   await expect(teacher.getByText('Question 2 of 2')).toBeVisible();
+  // The Countdown first: → would skip it, so wait for the question.
+  await expect(teacher.getByRole('button', { name: /Show the answer/ })).toBeVisible();
   await teacher.keyboard.press('PageDown');
   await teacher.getByRole('button', { name: /Finish/ }).click();
   await expect(teacher.getByRole('heading', { name: 'That’s every question!' })).toBeVisible();

@@ -377,7 +377,7 @@ function drawField(wide = false) {
 
   // props, back to front: [kind, x, y, w, h] in the original layout, scaled; shadows first
   const props = [
-    ['pine', -4, 19, 17, 30], ['pine', 10, 26, 13, 23], ['tree', 18, 34, 24, 28], ['bush', -3, 50, 24, 14], ['rocks', 30, 57, 15, 9],
+    ['pine', -4, 19, 17, 30], ['pine', 10, 26, 13, 23], ['tree', 18, 34, 24, 28], ['bush', -3, 50, 24, 14], ['rocks', 42, 46, 15, 9],
     ['pine', 307, 19, 17, 30], ['pine', 297, 21, 13, 23], ['tree', 277, 34, 24, 28], ['bush', 300, 50, 24, 14],
     ['pine', -4, 112, 21, 37], ['tree', 8, 125, 32, 37], ['bush', -6, 153, 38, 23], ['rocks', 34, 161, 26, 16], ['bush', 58, 168, 26, 16],
     ['bush', 112, 171, 22, 13], ['rocks', 132, 173, 16, 10], ['bush', 188, 172, 20, 12],

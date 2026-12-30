@@ -79,7 +79,12 @@
     host.close();
   });
 
-  const phoneView = $derived(host.castles && phoneId ? buildCastlesView(host.castles, { now: Date.now(), viewerId: phoneId }) : null);
+  // The phone's view is rebuilt as time passes, as a real phone's clock and Countdown tick on their own.
+  let now = $state(Date.now());
+  const ticker = setInterval(() => (now = Date.now()), 200);
+  onDestroy(() => clearInterval(ticker));
+  const phoneView = $derived(host.castles && phoneId ? (host.castlesView, buildCastlesView(host.castles, { now, viewerId: phoneId })) : null);
+  const countdownEnds = $derived(phoneView?.open?.countdownMs != null ? now + phoneView.open.countdownMs : null);
   const seconds = $derived(phoneView?.open?.remainingMs != null ? Math.ceil(phoneView.open.remainingMs / 1000) : null);
 
   function toggleSound() {
@@ -143,7 +148,7 @@
       </section>
       {#if phoneView?.me}
         <section class="phone" aria-label="Phone">
-          <CastlesPhone view={phoneView} {seconds} />
+          <CastlesPhone view={phoneView} {seconds} {countdownEnds} />
         </section>
       {/if}
     </div>

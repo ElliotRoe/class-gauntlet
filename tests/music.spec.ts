@@ -93,10 +93,11 @@ test('Classic: lobby, Hear Ye!, the ramp, +5 steps it down, Time’s Up!, Huzzah
   const levels = log.filter((e) => e.what === 'level');
   // Each change lands on a whole beat, about when the clock says it should.
   for (const l of levels) expect(Number.isInteger(l.beat)).toBe(true);
-  expect(levels[0].at - opened).toBeGreaterThan(9_000);
-  expect(levels[0].at - opened).toBeLessThan(11_500);
-  expect(levels[1].at - opened).toBeGreaterThan(14_000);
-  expect(levels[1].at - opened).toBeLessThan(16_500);
+  // The clock starts after the 3 s Countdown that follows the sting.
+  expect(levels[0].at - opened).toBeGreaterThan(12_000);
+  expect(levels[0].at - opened).toBeLessThan(14_500);
+  expect(levels[1].at - opened).toBeGreaterThan(17_000);
+  expect(levels[1].at - opened).toBeLessThan(19_500);
   // Nobody answered: no Huzzah! or Alas.
   expect(lines(log).filter((l) => l === 'sting correct' || l === 'sting wrong')).toEqual([]);
 
@@ -132,6 +133,8 @@ test('Champion with no student devices: lobby, quiet Spotlight, Calm question, t
   await teacher.getByRole('button', { name: /Begin/ }).click();
   await expectHeard(teacher, ['stop', 'play question 0', 'sting open']);
   await teacher.keyboard.press('ArrowRight');
+  // The class sees the question after the Countdown.
+  await expect(teacher.locator('.question')).toBeVisible();
   await teacher.keyboard.press('b');
   await teacher.getByRole('button', { name: /Show Ana the question/ }).click();
   await teacher.getByRole('button', { name: /^A: / }).click();
@@ -212,6 +215,8 @@ test('Classic with no student devices, and the music button: off, on, volume, re
   await expectHeard(teacher, ['sting open', 'stop', 'sting correct']);
   await teacher.keyboard.press('PageDown');
   await expectHeard(teacher, ['sting correct', 'play question 0', 'sting open']);
+  // The Countdown first: PageDown would skip it, so wait for the question.
+  await expect(teacher.getByRole('button', { name: /Show the answer/ })).toBeVisible();
   await teacher.keyboard.press('PageDown');
   await expectHeard(teacher, ['sting correct', 'sting open', 'stop', 'sting correct']);
   await teacher.getByRole('button', { name: /Finish/ }).click();

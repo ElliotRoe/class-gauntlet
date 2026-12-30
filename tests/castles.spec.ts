@@ -48,7 +48,12 @@ test('Castles on student devices: design a castle, answer, knock it down, last c
   // The castles go up on the big screen first; phones wait for the horn.
   await expect(ana.getByRole('heading', { name: 'Building the castles…' })).toBeVisible();
   await expect(ana.getByRole('heading', { name: 'Building the castles…' })).toBeHidden({ timeout: 10_000 });
-  const first = (await ana.getByText('Your turn!').isVisible({ timeout: 10_000 }).catch(() => false)) ? ana : ben;
+  // The Countdown, then the question on the phones of the Team whose turn it is.
+  await expect(ana.getByText('Next question in')).toBeVisible();
+  const first = await Promise.race([
+    ana.getByText('Your turn!').waitFor({ timeout: 15_000 }).then(() => ana),
+    ben.getByText('Your turn!').waitFor({ timeout: 15_000 }).then(() => ben),
+  ]);
   await expect(first.getByText('Your turn!')).toBeVisible();
   await teacher.getByRole('button', { name: 'Add 30 seconds' }).click();
 
@@ -72,7 +77,7 @@ test('Castles on student devices: design a castle, answer, knock it down, last c
   await expect(teacher.getByText('Castles', { exact: true })).toBeVisible();
 });
 
-test('Castles with no student devices: the teacher judges Right or Wrong, taps the target or a Shield, and ends the game', async ({ page: teacher }) => {
+test('Castles with no student devices: the teacher taps the choice the Team said, taps the target or a Shield, and ends the game', async ({ page: teacher }) => {
   await teacher.setViewportSize({ width: 1440, height: 900 });
   await teacher.goto('/games');
   await teacher.getByRole('button', { name: 'Castles', exact: true }).click();
@@ -81,27 +86,38 @@ test('Castles with no student devices: the teacher judges Right or Wrong, taps t
   await chooseQuestions(teacher);
   await teacher.getByRole('button', { name: /Open the game/ }).click();
 
-  await expect(teacher.getByText(/Each team comes up/)).toBeVisible();
-  await teacher.getByRole('button', { name: 'Build' }).first().click();
-  await teacher.getByRole('button', { name: 'Next top' }).click();
-  await teacher.getByRole('button', { name: 'Done' }).click();
+  await expect(teacher.getByText(/Teams come up together/)).toBeVisible();
+  // Every team builds on the one screen, each in its own card.
+  await teacher.getByRole('button', { name: 'Next top' }).first().click();
   await teacher.getByRole('button', { name: 'Start' }).click();
 
   // The first team misses; the other steals it and attacks.
   // The castles go up first; the first question comes with the horn.
   await expect(teacher.getByRole('heading', { name: 'The castles are going up…' })).toBeVisible();
   await expect(teacher.getByRole('heading', { name: /’s turn$/ })).toBeVisible({ timeout: 10_000 });
-  await teacher.getByRole('button', { name: 'Wrong' }).click();
-  await expect(teacher.getByRole('heading', { name: /^Steal!/ })).toBeVisible();
-  await expect(teacher.getByText('Crossed out')).toHaveCount(0); // Wrong doesn't say which choice was given
-  await teacher.getByRole('button', { name: 'Right' }).click();
+  // The Countdown, then the question; the teacher taps the choice the Team said and the game checks it.
+  await expect(teacher.getByTestId('countdown')).toBeVisible();
+  await expect(teacher.getByTestId('question-card').locator('.prompt')).toBeVisible({ timeout: 10_000 });
+  const card = teacher.getByTestId('question-card');
+  const prompt = (await card.locator('.prompt').textContent())!.trim();
+  const right = new RegExp(`^[A-D]: ${answers[prompt]}$`);
+  const labels = await card.getByRole('button', { name: /^[A-D]: / }).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''));
+  await card.getByRole('button', { name: labels.find((label) => !right.test(label))!, exact: true }).click();
+  await expect(card.getByText('Steal! 1 brick if right')).toBeVisible();
+  await expect(card.getByText('Crossed out')).toBeVisible();
+  await card.getByRole('button', { name: right }).click();
   await expect(teacher.getByText(/Click a castle to loose an arrow \(1 brick\)/)).toBeVisible();
   await teacher.getByRole('button', { name: /^Attack / }).first().click();
   await expect(teacher.getByRole('heading', { name: /knocked a brick out of/ })).toBeVisible({ timeout: 10_000 });
 
   // Next turn: a right answer, and the team raises its Shield.
   await teacher.getByRole('button', { name: 'Next turn ▸' }).click();
-  await teacher.getByRole('button', { name: 'Right' }).click();
+  // → skips the Countdown; B, the keyboard's way to tap a choice, answers.
+  await expect(teacher.getByTestId('countdown')).toBeVisible();
+  await teacher.keyboard.press('ArrowRight');
+  const next = (await card.locator('.prompt').textContent())!.trim();
+  const key = (await card.getByRole('button', { name: new RegExp(`^[A-D]: ${answers[next]}$`) }).getAttribute('aria-label'))!.slice(0, 1).toLowerCase();
+  await teacher.keyboard.press(key);
   await teacher.getByRole('button', { name: /Raise .*Shield/ }).click();
   await expect(teacher.getByRole('heading', { name: /raised a Shield!/ })).toBeVisible();
 

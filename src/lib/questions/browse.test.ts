@@ -71,3 +71,17 @@ test('clicking selects one question; Cmd/Ctrl-click toggles one; Shift-click sel
   // A plain click on the only selected question clears it.
   expect(select({ ids: ['c'], anchor: 'c' }, 'c', {}, order).ids).toEqual([]);
 });
+
+test('search finds a Short Answer by its Accepted Answers and a Number Answer by its number', () => {
+  const bank = {
+    id: 'typed',
+    title: 'Typed',
+    updatedAt: 0,
+    questions: [
+      { id: 's', prompt: 'Who wrote Hamlet?', kind: 'short' as const, choices: [], correct: -1, accepted: ['Shakespeare'] },
+      { id: 'n', prompt: 'How many?', kind: 'number' as const, choices: [], correct: -1, numbers: [{ value: 1200 }] },
+    ],
+  };
+  expect(browse([bank], { search: 'shakes', filters: [] }).map((r) => r.question.id)).toEqual(['s']);
+  expect(browse([bank], { search: '1,200', filters: [] }).map((r) => r.question.id)).toEqual(['n']);
+});

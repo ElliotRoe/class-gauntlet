@@ -25,6 +25,12 @@
   import { choiceOf, hostKey } from './keys';
   import { spacedCode } from '../protocol';
   import { endDetail, endHeadline, helpName, plural } from '../words';
+  import ActionBar from './ActionBar.svelte';
+  import HostCountdown from './HostCountdown.svelte';
+  import ReviewMisses from './ReviewMisses.svelte';
+  import TypedReveal from './TypedReveal.svelte';
+  import TeacherEntry from './TeacherEntry.svelte';
+  import { answerText } from '../game/answers';
 
   let { onsettings }: { onsettings: () => void } = $props();
 
@@ -100,7 +106,33 @@
   });
   let confetti = $state<PixelConfetti>();
 
+  /** The right answer in words, once revealed: what was typed for, or the right choice's letter and words. */
+  const rightAnswer = $derived.by(() => {
+    const reveal = q?.reveal;
+    if (!reveal) return '';
+    if (reveal.answerText) return reveal.answerText;
+    const choice = q?.choices?.[reveal.correct];
+    return choice ? `${String.fromCharCode(65 + reveal.correct)}: ${choice}` : '';
+  });
+  /** How long the right answer holds the screen before the round-over panel comes up. */
+  const REVEAL_HOLD_MS = 2000;
+  // The round-over panel waits while the class reads the right answer, then
+  // repeats it, so the answer is never covered the moment it appears.
+  const overKey = $derived(phase === 'REVEAL' && game?.result ? `${view.code}:${game.ordinal}` : '');
+  let overShown = $state('');
+  $effect(() => {
+    const key = overKey;
+    if (!key) return;
+    const timer = setTimeout(() => (overShown = key), REVEAL_HOLD_MS);
+    return () => clearTimeout(timer);
+  });
+
+  /** While the Countdown before the class sees the question runs: when it ends (on this tab's clock). */
+  const countdownUntil = $derived(phase === 'PHASE_A' && q?.countdownMs != null ? (s.game?.active?.countdownUntil ?? null) : null);
+  const kind = $derived(q?.kind ?? null);
+
   const next = $derived.by(() => {
+    if (countdownUntil !== null) return { label: 'Skip the countdown', run: () => host.run((e) => e.skipCountdown()), quiet: true };
     if (phase === 'BETWEEN') return landed ? { label: 'Begin', run: () => host.run((e) => e.openQuestion()) } : null;
     if (phase === 'PHASE_A' && q?.peeking) return { label: 'Show the class', run: () => host.run((e) => e.showToClass()) };
     if (phase === 'PHASE_A') return { label: 'Skip', run: () => host.run((e) => e.skip()), quiet: true };
@@ -128,15 +160,15 @@
     } else host.run((e) => e.answerForOne(i));
   }
   function tapLifeline(h: 'poll' | 'ask' | 'trust') {
-    // With no student devices, Poll the Class just shows the Class Majority.
-    if (h === 'poll' && noDevices) host.run((e) => e.helpPoll(oneId, 0));
+    // With no student devices, Ask the Class just shows the Class Majority; for a typed answer, what most of the class typed.
+    if (h === 'poll' && (noDevices || kind)) host.run((e) => e.helpPoll(oneId, -1));
     else if (h === 'poll') pollMode = !pollMode;
     else host.run((e) => (h === 'ask' ? e.helpAsk(oneId) : e.helpTrust(oneId)));
   }
   const crowdSize = $derived(crowd.length <= 12 ? 50 : crowd.length <= 24 ? 40 : 32);
 
   // With no student devices the teacher taps the answer most of the class chose.
-  const classTaps = $derived(noDevices && phase === 'PHASE_A' && !view.paused && !!q?.choices);
+  const classTaps = $derived(noDevices && phase === 'PHASE_A' && !view.paused && !!q?.choices && !kind && countdownUntil === null);
 
   let nextOne = $state('');
   let nextName = $state('');
@@ -201,7 +233,16 @@
 
   {#if phase === 'BETWEEN' && game}
     <section class="intro">
-      {#if !noDevices}<SpotlightSweep people={everyone} targetId={oneId} onlanded={() => (landedOrdinal = game.ordinal)} />{/if}
+      {#if !noDevices}<SpotlightSweep
+          people={everyone}
+          targetId={oneId}
+          size={88}
+          onlanded={() => {
+            landedOrdinal = game.ordinal;
+            // Phones wait in the dark with the class until now.
+            if (game.searching) host.run((e) => e.spotlightLanded());
+          }}
+        />{/if}
       <div class="intro-text" class:show={landed}>
         <h1>{one} takes up the gauntlet!</h1>
         {#if noDevices}
@@ -363,6 +404,10 @@
             <button class="skip-rescue" onclick={() => host.run((e) => e.skipRescue())}>Skip the Rescue</button>
           {/if}
         </div>
+      {:else if countdownUntil !== null}
+        <HostCountdown until={countdownUntil} label={noDevices ? 'The class sees the question in' : 'Next question in'} onskip={() => host.run((e) => e.skipCountdown())} />
+      {:else if phase === 'ONE_LOCKED' && q?.checking && q.misses}
+        <ReviewMisses misses={q.misses} accepted={s.game?.active ? answerText(s.game.active.question) : ''} oncontinue={(keys) => host.run((e) => e.review(keys))} />
       {:else if phase === 'PHASE_A' && q?.peeking}
         <div class="callout">
           <div class="eyes" aria-hidden="true"><Sprite name="eyes" scale={6} tag="look" loop /></div>
@@ -381,12 +426,20 @@
           <h2 class="question"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></h2>
           {#if timed}<TimerRing {deadline} totalMs={s.settings.timerSeconds * 1000} paused={view.paused} size={110} />{/if}
         </div>
-        <div class="blocks" class:three={q.choices.length === 3}>
-          {#each q.choices as text, i (i)}
-            <AnswerBlock index={i} {text} rich={q.rich?.choices[i]} big onclick={classTaps ? () => host.run((e) => e.classAnswer(i)) : undefined} />
-          {/each}
-        </div>
-        <p class="hint">Class, hands up for your answer! Then tap the answer most of the class chose.</p>
+        {#if kind}
+          <p class="hint">
+            {kind === 'number'
+              ? 'Class, agree on a number! Then type the number most of the class gave, below.'
+              : 'Class, agree on an answer and say it! Then mark it right or wrong, below.'}
+          </p>
+        {:else}
+          <div class="blocks" class:three={q.choices.length === 3}>
+            {#each q.choices as text, i (i)}
+              <AnswerBlock index={i} {text} rich={q.rich?.choices[i]} big onclick={classTaps ? () => host.run((e) => e.classAnswer(i)) : undefined} />
+            {/each}
+          </div>
+          <p class="hint">Class, hands up for your answer! Then tap the answer most of the class chose.</p>
+        {/if}
       {:else if phase === 'PHASE_A' && q}
         <div class="callout">
           {#if timed}
@@ -394,16 +447,62 @@
               <TimerRing {deadline} totalMs={s.settings.timerSeconds * 1000} paused={view.paused} size={150} />
               <MoreTime onextend={(seconds) => host.run((e) => e.extendTime(seconds))} />
             </div>
-          {:else}
-            <button class="btn-primary big" onclick={() => host.run((e) => e.lock())}>Lock the answers</button>
           {/if}
           <div>
-            <h1>Class, answer on your device!</h1>
+            <h1>Class, {kind ? 'type your answer' : 'answer'} on your device!</h1>
             <p>{one}, eyes up here. Your turn is next. <span class="tally"><strong>{q.answered}</strong> of {q.eligible} answered</span></p>
           </div>
         </div>
       {:else if phase === 'PHASE_A_LOCKED' && q}
         <div class="callout"><div><h1>Answers are in!</h1><p>The question passes to {one}…</p></div></div>
+      {:else if q?.choices && kind}
+        <h2 class="question"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></h2>
+        {#if q.reveal?.answerText}
+          <TypedReveal answer={q.reveal.answerText} typed={noDevices ? null : q.reveal.typed} />
+        {/if}
+        {#if q.oneText && phase !== 'PHASE_B'}<p class="news">{one}’s final answer: <b>{q.oneText}</b></p>{/if}
+        {#if phase === 'PHASE_B'}
+          {#if q.helpResult}
+            <p class="news">
+              {#if q.helpResult.type === 'majority'}
+                <b>Ask the Class:</b> most of the class said {q.helpResult.text}.
+              {:else if q.helpResult.type === 'ask' && noDevices}
+                <b>Ask Two:</b> {one}, choose two classmates to explain their answers out loud.
+              {:else if q.helpResult.type === 'poll'}
+                <b>Ask the Class:</b> {q.helpResult.count} of {q.helpResult.total} in the class typed “{q.helpResult.text}”.
+              {:else if q.helpResult.type === 'ask'}
+                <b>Ask Two:</b>
+                {#each q.helpResult.speakers as sp, i (sp.playerId)}{i > 0 ? ' and ' : ''}<b>{sp.nickname}</b>{/each}, explain your answers out loud!
+              {/if}
+            </p>
+          {:else}
+            <p class="hint">{noDevices ? `${one}, say your answer out loud.` : `${one}, type your answer on your device.`}</p>
+          {/if}
+        {:else if phase === 'ONE_LOCKED'}
+          <p class="hint drum">Final answer locked in…</p>
+        {:else if q.reveal}
+          <p class="news verdict" class:good={q.reveal.oneCorrect} class:bad={!q.reveal.oneCorrect}>
+            {#if q.reveal.oneCorrect}
+              <b>{one} is right!</b>
+              {#if noDevices}The pot grows by {q.reveal.bankDelta}.
+              {:else if q.reveal.demoted.length}
+                {q.reveal.demoted.map(name).join(', ')} {q.reveal.demoted.length === 1 ? 'falls' : 'fall'} to the Comeback Crew, and the pot grows by {q.reveal.bankDelta}.
+              {:else}
+                The whole class stood firm.
+              {/if}
+            {:else}
+              <b>{one} misses!</b> One chance lost.
+            {/if}
+            {#if q.reveal.momentumFilled}<b> On a Roll: a chance is won back!</b>{/if}
+          </p>
+          {#if q.reveal.rescueEarned && !game.result}
+            <p class="reward" role="status">
+              <span class="burst" aria-hidden="true"><Sprite name="burst" scale={3} tag="pulse" loop /></span>
+              <span><b>Boom! The class has earned a reward.</b> {game.crowdCount ? 'Next, the class votes someone back from the Comeback Crew.' : 'A Rescue, saved until someone falls to the Comeback Crew.'}</span>
+            </p>
+          {/if}
+          {#if q.reveal.explanation}<p class="explain"><Rich rich={q.rich?.explanation} text={q.reveal.explanation} /></p>{/if}
+        {/if}
       {:else if q?.choices}
         <h2 class="question"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></h2>
         <div class="blocks" class:three={q.choices.length === 3} class:polling={pollMode}>
@@ -422,15 +521,15 @@
         </div>
         {#if phase === 'PHASE_B'}
           {#if pollMode}
-            <p class="news">Poll the Class: tap the answer to ask the class about.</p>
+            <p class="news">Ask the Class: tap the answer to ask the class about.</p>
           {:else if q.helpResult}
             <p class="news">
               {#if q.helpResult.type === 'majority'}
-                <b>Poll the Class:</b> most of the class chose {String.fromCharCode(65 + q.helpResult.choice)}.
+                <b>Ask the Class:</b> most of the class chose {String.fromCharCode(65 + q.helpResult.choice)}.
               {:else if q.helpResult.type === 'ask' && noDevices}
                 <b>Ask Two:</b> {one}, choose two classmates to explain their answers out loud.
               {:else if q.helpResult.type === 'poll'}
-                <b>Poll the Class:</b> {q.helpResult.count} of {q.helpResult.total} in the class chose {String.fromCharCode(65 + q.helpResult.choice)}.
+                <b>Ask the Class:</b> {q.helpResult.count} of {q.helpResult.total} in the class chose {String.fromCharCode(65 + q.helpResult.choice)}.
               {:else if q.helpResult.type === 'ask'}
                 <b>Ask Two:</b>
                 {#each q.helpResult.speakers as sp, i (sp.playerId)}{i > 0 ? ' and ' : ''}<b>{sp.nickname}</b>{/each}, explain your answers out loud!
@@ -480,10 +579,11 @@
       {/if}
     </main>
 
-    {#if phase === 'REVEAL' && game.result}
+    {#if phase === 'REVEAL' && game.result && overShown === overKey}
       <div class="over" role="status">
         <div class="scroll">
           <span class="label">Round over</span>
+          {#if rightAnswer}<p class="right-answer">The answer: <b>{rightAnswer}</b></p>{/if}
           <h2>{endHeadline(game.result.reason, one, game.result.bankedByOne)}</h2>
           <p>{endDetail(game.result.reason, one, game.result.payouts.filter((p) => p.playerId !== oneId).length, noDevices)}</p>
           <div class="payouts">
@@ -494,14 +594,45 @@
     {/if}
   {/if}
 
-  {#if next}
-    <button class="next" class:quiet={next.quiet} onclick={next.run}>{next.label} <span aria-hidden="true">▸</span></button>
+  {#if next || (phase === 'PHASE_A' && !timed && !noDevices && countdownUntil === null) || (kind && noDevices && ((phase === 'PHASE_A' && !q?.peeking && countdownUntil === null) || frontTaps))}
+    <ActionBar>
+      {#if kind && noDevices && phase === 'PHASE_A' && !q?.peeking && countdownUntil === null}
+        <TeacherEntry
+          {kind}
+          who="The class"
+          onjudge={(right) => host.run((e) => e.classAnswerTyped({ right }))}
+          onnumber={(text) => host.run((e) => e.classAnswerTyped({ text }))}
+          skip={{ label: 'Skip the class’s answer', onclick: () => host.run((e) => e.lock()) }}
+        />
+      {:else if kind && noDevices && frontTaps}
+        <TeacherEntry
+          {kind}
+          who={one}
+          onjudge={(judged) => host.run((e) => e.answerForOne(-1, { judged }))}
+          onnumber={(text) => host.run((e) => e.answerForOne(-1, { text }))}
+        />
+      {/if}
+      {#if phase === 'PHASE_A' && !timed && !noDevices && countdownUntil === null}
+        <button class="next" onclick={() => host.run((e) => e.lock())}>Lock the answers <span aria-hidden="true">▸</span></button>
+      {/if}
+      {#if next}
+        <button class="next" class:quiet={next.quiet} onclick={next.run}>{next.label} <span aria-hidden="true">▸</span></button>
+      {/if}
+    </ActionBar>
   {/if}
 
   {#if view.paused}
     <div class="paused" role="status">
       <h2>Paused</h2>
-      {#if view.pauseReason === 'one_disconnected' && q?.choices}
+      {#if view.pauseReason === 'one_disconnected' && kind}
+        <p>Waiting for {one} to reconnect… If {one} says their answer out loud, enter it:</p>
+        <TeacherEntry
+          {kind}
+          who={one}
+          onjudge={(judged) => host.run((e) => e.answerForOne(-1, { judged }))}
+          onnumber={(text) => host.run((e) => e.answerForOne(-1, { text }))}
+        />
+      {:else if view.pauseReason === 'one_disconnected' && q?.choices}
         <p>Waiting for {one} to reconnect… If {one} says their answer out loud, tap it:</p>
         <div class="row">
           {#each q.choices as _, i (i)}
@@ -658,6 +789,8 @@
     border-radius: 18px;
     background: rgb(255 250 243 / 0.05);
     border: 1px solid rgb(255 250 243 / 0.1);
+    /* the champion's beam comes in through the top edge, not over the header */
+    overflow: clip;
   }
   .champion {
     position: relative;
@@ -668,7 +801,7 @@
   .champion.lit {
     opacity: 1;
   }
-  /* The beam: a dithered pixel cone from above onto the champion (PixelLight), behind the avatar. */
+  /* The beam: a pixel cone from the panel's top edge onto the champion (PixelLight), behind the avatar. */
   .hero {
     position: relative;
     display: grid;
@@ -1030,6 +1163,10 @@
     font-size: 1.15rem;
     color: var(--ink-soft);
   }
+  .scroll p.right-answer {
+    font-size: 1.4rem;
+    color: var(--ink);
+  }
   .payouts {
     display: flex;
     flex-wrap: wrap;
@@ -1124,10 +1261,6 @@
   }
 
   .next {
-    position: fixed;
-    right: clamp(1rem, 2.5vw, 2rem);
-    bottom: 1.25rem;
-    z-index: 5;
     font: inherit;
     font-weight: 800;
     font-size: 1.3rem;
@@ -1137,10 +1270,7 @@
     background: var(--paper);
     color: var(--ink);
     cursor: pointer;
-    box-shadow:
-      inset 0 -5px 0 rgb(0 0 0 / 0.18),
-      0 8px 24px rgb(0 0 0 / 0.35);
-    animation: pop 0.35s both;
+    box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.18);
   }
   .next.quiet {
     font-size: 1rem;

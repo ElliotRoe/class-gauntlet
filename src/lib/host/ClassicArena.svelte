@@ -14,6 +14,11 @@
   import { hostKey } from './keys';
   import { spacedCode } from '../protocol';
   import { plural } from '../words';
+  import ActionBar from './ActionBar.svelte';
+  import HostCountdown from './HostCountdown.svelte';
+  import ReviewMisses from './ReviewMisses.svelte';
+  import TypedReveal from './TypedReveal.svelte';
+  import { answerText } from '../game/answers';
 
   let { onsettings }: { onsettings: () => void } = $props();
   const v = $derived(host.classicView!);
@@ -31,11 +36,15 @@
   // This question's own time: a new timer only starts with the next question.
   const questionMs = $derived(s.deadline !== null && s.openedAt !== null ? s.deadline - s.openedAt : s.settings.timerSeconds * 1000);
   const timeUp = $derived(v.phase === 'QUESTION' && s.deadline !== null && now >= s.deadline);
+  const counting = $derived(v.phase === 'QUESTION' && s.countdownUntil != null && now < s.countdownUntil);
+  /** How many got it right, whatever the Answer Kind. */
+  const rightCount = $derived(q ? (q.typed ? q.typed.filter((g) => g.right).reduce((n, g) => n + g.count, 0) : (q.counts?.[q.correct ?? 0] ?? 0)) : 0);
 
   function onkeydown(event: KeyboardEvent) {
     if (hostKey(event)?.kind !== 'next') return;
     event.preventDefault();
-    if (v.phase === 'QUESTION') host.runClassic((e) => e.lock());
+    if (counting) host.runClassic((e) => e.skipCountdown());
+    else if (v.phase === 'QUESTION') host.runClassic((e) => e.lock());
     else if (v.phase === 'REVEAL') host.runClassic((e) => e.next());
   }
 </script>
@@ -45,7 +54,7 @@
 <div class="arena">
   <header class="top">
     {#if v.noDevices}<span class="pin">No student devices</span>{:else}<span class="pin">PIN <strong>{spacedCode(v.code)}</strong></span>{/if}
-    <span class="where">{q ? `Question ${q.number} of ${q.total}` : v.title}</span>
+    <span class="where">{q ? `Question ${q.number} of ${q.total}` : v.phase === 'QUESTION' || v.phase === 'CHECKING' ? `Question ${s.index + 1} of ${s.questions.length}` : v.title}</span>
     <div class="tools">
     <MusicButton />
     <div class="menu-wrap">
@@ -63,15 +72,33 @@
   </header>
   {#if host.notice}<p class="notice" role="alert">{host.notice}</p>{/if}
 
-  {#if q}
+  {#if v.phase === 'QUESTION' && (counting || v.countdownMs !== null) && s.countdownUntil != null}
+    <HostCountdown until={s.countdownUntil} onskip={() => host.runClassic((e) => e.skipCountdown())} />
+  {:else if v.phase === 'CHECKING' && v.checking}
+    <section class="question">
+      {#if q}<h1 class="prompt small"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></h1>{/if}
+      <ReviewMisses
+        misses={v.checking.misses}
+        accepted={answerText(s.questions[s.index])}
+        oncontinue={(keys) => host.runClassic((e) => e.review(keys))}
+      />
+    </section>
+  {:else if q}
     <section class="question">
       <div class="head">
-        <h1 class="prompt"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></h1>
+        <h1 class="prompt" class:long={(q.prompt ?? '').length > 200}><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></h1>
         {#if v.phase === 'QUESTION'}<div class="clock">
             {#if s.deadline !== null}<TimerRing deadline={s.deadline} totalMs={questionMs} size={110} />{/if}
             {#if s.deadline !== null && !v.noDevices}<MoreTime onextend={(seconds) => host.runClassic((e) => e.extendTime(seconds))} />{/if}
           </div>{/if}
       </div>
+      {#if q.kind}
+        {#if q.answerText}
+          <TypedReveal answer={q.answerText} typed={v.noDevices ? null : q.typed} />
+        {:else}
+          <p class="typing">{v.noDevices ? (q.kind === 'number' ? 'Work out the number.' : 'Think of your answer.') : q.kind === 'number' ? 'Type the number on your device.' : 'Type your answer on your device.'}</p>
+        {/if}
+      {/if}
       <div class="choices" class:four={q.choices.length === 4}>
         {#each q.choices as text, i (i)}
           <AnswerBlock
@@ -84,24 +111,28 @@
           />
         {/each}
       </div>
-      <div class="foot">
-        {#if v.phase === 'QUESTION' && v.noDevices}
-          <p class="status">{timeUp ? 'Time’s up! Answers up, everyone.' : 'Answer on your whiteboard or with your hand.'}</p>
-          <button class="go" onclick={() => host.runClassic((e) => e.lock())}>Show the answer ▸</button>
-        {:else if v.phase === 'QUESTION'}
-          <p class="status"><strong>{q.answered}</strong> of {q.answering} answered</p>
-          <button class={s.deadline === null ? 'go' : 'quiet'} onclick={() => host.runClassic((e) => e.lock())}>Show the answer now</button>
-        {:else if v.noDevices}
-          <p class="status">{#if q.explanation}<Rich rich={q.rich?.explanation} text={q.explanation} />{/if}</p>
-          <button class="go" onclick={() => host.runClassic((e) => e.next())}>{q.number < q.total ? 'Next question ▸' : 'Finish ▸'}</button>
-        {:else}
-          <p class="status">
-            <strong>{pct(q.counts?.[q.correct ?? 0] ?? 0, q.answered)}%</strong> got it right{#if q.explanation} · <Rich rich={q.rich?.explanation} text={q.explanation} />{/if}
-          </p>
-          <button class="go" onclick={() => host.runClassic((e) => e.next())}>{q.number < q.total ? 'Next question ▸' : 'See the report ▸'}</button>
-        {/if}
-      </div>
+      {#if v.phase === 'REVEAL' && q.explanation}<p class="explanation"><Rich rich={q.rich?.explanation} text={q.explanation} /></p>{/if}
     </section>
+    <ActionBar>
+      {#snippet status()}
+        {#if v.phase === 'QUESTION' && v.noDevices}
+          {timeUp ? 'Time’s up! Answers up, everyone.' : q.kind ? 'Answer on your whiteboard.' : 'Answer on your whiteboard or with your hand.'}
+        {:else if v.phase === 'QUESTION'}
+          <strong>{q.answered}</strong> of {q.answering} answered
+        {:else if !v.noDevices && v.phase === 'REVEAL'}
+          <strong>{pct(rightCount, q.answered)}%</strong> got it right
+        {/if}
+      {/snippet}
+      {#if v.phase === 'QUESTION' && v.noDevices}
+        <button class="go" onclick={() => host.runClassic((e) => e.lock())}>Show the answer ▸</button>
+      {:else if v.phase === 'QUESTION'}
+        <button class={s.deadline === null ? 'go' : 'quiet'} onclick={() => host.runClassic((e) => e.lock())}>Show the answer now</button>
+      {:else if v.noDevices}
+        <button class="go" onclick={() => host.runClassic((e) => e.next())}>{q.number < q.total ? 'Next question ▸' : 'Finish ▸'}</button>
+      {:else}
+        <button class="go" onclick={() => host.runClassic((e) => e.next())}>{q.number < q.total ? 'Next question ▸' : 'See the report ▸'}</button>
+      {/if}
+    </ActionBar>
   {:else if v.noDevices && (v.phase === 'REPORT' || v.phase === 'ENDED')}
     <section class="done">
       <h1 class="big-title">That’s every question!</h1>
@@ -123,7 +154,17 @@
             <span class="text">{row.prompt}</span>
             <span class="meter" aria-hidden="true"><span style="width: {right}%"></span></span>
             <strong>{right}%</strong>
-            <small>{row.correct} of {row.answered} right</small>
+            <small>{row.correct} of {row.answered} right{#if row.answer} · Answer: {row.answer}{/if}</small>
+            {#if row.typed?.length}
+              <ul class="typed-row" aria-label="What the class typed">
+                {#each row.typed as t (t.text)}
+                  <li class:right={t.right}>
+                    <span aria-label={t.right ? 'right' : 'wrong'}>{t.right ? '✓' : '✗'}</span>
+                    {t.text} <em>×{t.count}</em>{#if t.accepted}<small class="accepted"> accepted</small>{/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           </li>
         {/each}
       </ol>
@@ -254,10 +295,14 @@
     justify-content: space-between;
   }
   .prompt {
-    --picture-max: 38vh;
+    --picture-max: 32vh;
     font-family: var(--serif);
     font-size: clamp(1.8rem, 4vw, 3.2rem);
     line-height: 1.2;
+  }
+  /* A long question in smaller type, so its picture shows above the action bar too. */
+  .prompt.long {
+    font-size: clamp(1.2rem, 2.2vw, 1.9rem);
   }
   .choices {
     display: grid;
@@ -265,15 +310,6 @@
   }
   .choices.four {
     grid-template-columns: 1fr 1fr;
-  }
-  .foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-  .status {
-    font-size: 1.4rem;
   }
   .go {
     font: inherit;
@@ -379,6 +415,42 @@
     .meter {
       display: none;
     }
+  }
+  .prompt.small {
+    font-size: clamp(1.3rem, 2.6vw, 2rem);
+    text-align: center;
+  }
+  .typing,
+  .explanation {
+    text-align: center;
+    font-size: 1.4rem;
+    color: rgb(255 250 243 / 0.85);
+  }
+  .typed-row {
+    grid-column: 2 / -1;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 0.2rem 0 0;
+  }
+  .typed-row li {
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: #f7dcd6;
+    font-size: 0.95rem;
+  }
+  .typed-row li.right {
+    background: #dcefd8;
+  }
+  .typed-row em {
+    font-style: normal;
+    color: var(--muted);
+  }
+  .accepted {
+    color: var(--vert) !important;
+    font-weight: 700;
   }
   .clock {
     display: grid;

@@ -32,15 +32,18 @@ export type ClassicPlayer = {
 export type ClassicPhase =
   /** Students are joining. */
   | 'LOBBY'
-  /** A question is open and everyone is answering. */
+  /** A question is open and everyone is answering (after its Countdown, while `countdownUntil` is set). */
   | 'QUESTION'
+  /** Answers are locked and the teacher is looking at the typed Short Answers that didn't match. */
+  | 'CHECKING'
   /** The answer is on the board, with how many chose each. */
   | 'REVEAL'
   /** Every question is done; the Report is up. */
   | 'REPORT'
   | 'ENDED';
 
-export type ClassicAnswer = { playerId: string; choice: number; ms: number };
+/** A student's answer: a choice for Multiple Choice (-1 otherwise), or the words or number they typed. */
+export type ClassicAnswer = { playerId: string; choice: number; ms: number; text?: string };
 
 export type ClassicSession = {
   mode: 'classic';
@@ -62,10 +65,25 @@ export type ClassicSession = {
   /** When the open question was shown, and when its answers lock. */
   openedAt: number | null;
   deadline: number | null;
+  /** How long the open question's clock runs, time added included; null with no time limit. */
+  limitMs?: number | null;
+  /** While the Countdown runs before the open question: when it ends. Absent in games saved before it existed. */
+  countdownUntil?: number | null;
+  /** Per question asked: the typed answers (by match key) the teacher accepted. */
+  acceptedTyped?: string[][];
   seq: number;
 };
 
 export type ClassicReport = {
-  questions: { prompt: string; correct: number; answered: number; counts: number[] }[];
+  questions: {
+    prompt: string;
+    correct: number;
+    answered: number;
+    counts: number[];
+    /** Short Answer and Number Answer: the right answer in words, and the typed answers grouped by frequency. */
+    kind?: 'short' | 'number';
+    answer?: string;
+    typed?: { text: string; count: number; right: boolean; accepted: boolean }[];
+  }[];
   students: { nickname: string; correct: number; answered: number; points: number }[];
 };

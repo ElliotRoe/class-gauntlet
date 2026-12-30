@@ -1,8 +1,10 @@
-import { MAX_PLAYERS, nicknameProblem, normalizeNickname, randomId, type Clock, type Result } from '../engine';
+import { COUNTDOWN_MS, MAX_PLAYERS, nicknameProblem, normalizeNickname, randomId, type Clock, type Result } from '../engine';
 import { withShuffledChoices } from '../choices';
+import { cleanTyped, groupTyped, isRight, isTyped, matchKey, parseNumber, teamNumber, typedKey, voteWinner } from '../answers';
 import type { Question } from '../types';
 import {
   BUILD_MS,
+  TYPED_VOTE_MS,
   BIG_KNOCK,
   CASTLE_COLORS,
   castleBricks,
@@ -396,15 +398,19 @@ export class CastlesEngine {
     const s = this.session;
     const index = this.draw();
     const asked = s.questions[index];
+    // The question shows after the Countdown, and the Team's clock starts then.
+    const opens = this.clock.now() + COUNTDOWN_MS;
     s.open = {
       index,
-      question: s.settings.shuffleAnswers ? withShuffledChoices(asked, this.clock.random) : asked,
+      question: s.settings.shuffleAnswers && !isTyped(asked) ? withShuffledChoices(asked, this.clock.random) : asked,
       turnTeamId: teamId,
       answeringTeamId: teamId,
       steal: false,
       crossedOut: null,
       votes: [],
-      deadline: this.deadline(s.settings.answerSeconds),
+      deadline: s.noDevices ? null : opens + s.settings.answerSeconds * 1000,
+      countdownUntil: opens,
+      ...(isTyped(asked) ? { step: 'typing' as const, typed: [], picks: [] } : {}),
       earned: null,
       targetVotes: [],
       result: null,
@@ -412,17 +418,36 @@ export class CastlesEngine {
     s.phase = 'ANSWERING';
   }
 
+  /** Whether the Countdown before the open question is still running. */
+  get counting(): boolean {
+    const open = this.session.open;
+    return this.session.phase === 'ANSWERING' && open?.countdownUntil != null && this.clock.now() < open.countdownUntil;
+  }
+
+  /** Skips the rest of the Countdown: the question shows now, with the Team's whole clock. */
+  skipCountdown(): Result {
+    const s = this.session;
+    const open = s.open;
+    if (s.phase !== 'ANSWERING' || open?.countdownUntil == null) return no('No Countdown is running.');
+    const early = Math.max(0, open.countdownUntil - this.clock.now());
+    open.countdownUntil = null;
+    if (open.deadline !== null) open.deadline -= early;
+    return this.changed();
+  }
+
   private deadline(seconds: number): number | null {
     return this.session.noDevices ? null : this.clock.now() + seconds * 1000;
   }
 
   /** A student's vote on the answer, for their Team. Settles once every connected member has voted. */
-  answer(playerId: string, choice: number): Result {
+  answer(playerId: string, choice: number, typed?: string): Result {
     const s = this.session;
     const open = s.open;
     const player = this.player(playerId);
     if (s.phase !== 'ANSWERING' || !open) return no('There’s nothing to answer.');
     if (!player || player.teamId !== open.answeringTeamId) return no('It’s not your Team’s turn.');
+    if (this.counting) return no('Wait for the question.');
+    if (isTyped(open.question)) return this.type(player.id, typed);
     if (!Number.isInteger(choice) || choice < 0 || choice >= open.question.choices.length) return no('Pick one of the answers.');
     open.votes = open.votes.filter((vote) => vote.playerId !== playerId);
     open.votes.push({ playerId, choice, at: this.clock.now() });
@@ -431,12 +456,157 @@ export class CastlesEngine {
     return this.changed();
   }
 
-  /** With no student devices: the teacher's call on the answer the Team gave out loud. */
+  /**
+   * A member's typed answer for a Short Answer or Number Answer; it can change
+   * until the typing ends, which it does once every connected member has typed.
+   */
+  private type(playerId: string, typed: unknown): Result {
+    const open = this.session.open!;
+    if (open.step !== 'typing') return no(open.step === 'voting' ? 'Your Team is voting now.' : 'Your Team’s answer is in.');
+    const text = cleanTyped(typed);
+    if (!text) return no('Type an answer.');
+    if (open.question.kind === 'number' && typedKey(open.question, text) === null) return no('That isn’t a number.');
+    open.typed = (open.typed ?? []).filter((t) => t.playerId !== playerId);
+    open.typed.push({ playerId, choice: text, at: this.clock.now() });
+    const typers = this.members(open.answeringTeamId).filter((p) => p.connected);
+    if (typers.every((p) => open.typed!.some((t) => t.playerId === p.id))) this.endTyping();
+    return this.changed();
+  }
+
+  /** The answers this Team typed, merged by meaning, most common first. */
+  typedOptions() {
+    const open = this.session.open;
+    if (!open) return [];
+    return groupTyped(open.question, (open.typed ?? []).map((t) => ({ text: t.choice, at: t.at })), open.acceptedTyped ?? []);
+  }
+
+  /**
+   * The typing is over. A Number Answer settles on the value most members
+   * typed. A Short Answer goes to a vote among what was typed, unless they all
+   * typed the same thing.
+   */
+  private endTyping() {
+    const s = this.session;
+    const open = s.open!;
+    if (open.question.kind === 'number') {
+      const top = teamNumber(open.question, (open.typed ?? []).map((t) => ({ text: t.choice, at: t.at })));
+      open.teamText = top?.text ?? null;
+      this.credit(top?.key ?? null, isRight(open.question, { text: open.teamText }));
+      this.judged(isRight(open.question, { text: open.teamText }), null);
+      return;
+    }
+    const options = this.typedOptions();
+    if (options.length <= 1) {
+      open.teamText = options[0]?.text ?? null;
+      this.check();
+      return;
+    }
+    open.step = 'voting';
+    open.picks = [];
+    open.deadline = s.noDevices ? null : this.clock.now() + TYPED_VOTE_MS;
+  }
+
+  /** A member's vote among the Short Answers their Team typed, by its match key; it can change until the vote ends. */
+  pick(playerId: string, key: string): Result {
+    const s = this.session;
+    const open = s.open;
+    const player = this.player(playerId);
+    if (s.phase !== 'ANSWERING' || open?.step !== 'voting') return no('There’s no vote open.');
+    if (!player || player.teamId !== open.answeringTeamId) return no('It’s not your Team’s vote.');
+    if (!this.typedOptions().some((o) => o.key === key)) return no('Vote for one of your Team’s answers.');
+    open.picks = (open.picks ?? []).filter((p) => p.playerId !== playerId);
+    open.picks.push({ playerId, choice: key, at: this.clock.now() });
+    const voters = this.members(open.answeringTeamId).filter((p) => p.connected);
+    if (voters.every((p) => open.picks!.some((pick) => pick.playerId === p.id))) this.endVoting();
+    return this.changed();
+  }
+
+  /** The vote is over: the most votes wins, a tie going to the answer typed first. */
+  private endVoting() {
+    const open = this.session.open!;
+    const winner = voteWinner(this.typedOptions(), (open.picks ?? []).map((p) => ({ key: p.choice })));
+    open.teamText = winner?.text ?? null;
+    this.check();
+  }
+
+  /** The Team's Short Answer: right when it matches; otherwise the teacher checks it (with student devices). */
+  private check() {
+    const s = this.session;
+    const open = s.open!;
+    const right = isRight(open.question, { text: open.teamText }, open.acceptedTyped ?? []);
+    if (right || !open.teamText || s.noDevices) {
+      this.credit(open.teamText ? matchKey(open.teamText) : null, right);
+      this.judged(right, null);
+      return;
+    }
+    open.step = 'checking';
+    open.deadline = null;
+  }
+
+  /** The teacher has checked the Team's Short Answer: accepted, it's right; otherwise it's wrong. */
+  review(accept: string[]): Result {
+    const s = this.session;
+    const open = s.open;
+    if (s.phase !== 'ANSWERING' || open?.step !== 'checking') return no('There’s no answer to check.');
+    const key = matchKey(open.teamText ?? '');
+    const right = accept.includes(key);
+    if (right) open.acceptedTyped = [...(open.acceptedTyped ?? []), key];
+    this.credit(key, right);
+    this.judged(right, null);
+    return this.changed();
+  }
+
+  /** Members who typed (or voted for) the Team's right answer count it as a right vote. */
+  private credit(key: string | null, right: boolean) {
+    const open = this.session.open!;
+    if (!right || key === null) return;
+    const q = open.question;
+    const ids = new Set([
+      ...(open.typed ?? []).filter((t) => typedKey(q, t.choice) === key).map((t) => t.playerId),
+      ...(open.picks ?? []).filter((p) => p.choice === key).map((p) => p.playerId),
+    ]);
+    for (const id of ids) {
+      const player = this.player(id);
+      if (player) player.rightVotes++;
+    }
+  }
+
+  /** With no student devices: the teacher's call on the answer the Team gave out loud (a Short Answer). */
   judge(correct: boolean): Result {
     const s = this.session;
     if (!s.noDevices) return no('Students answer on their devices.');
     if (s.phase !== 'ANSWERING' || !s.open) return no('There’s nothing to judge.');
+    if (this.counting) this.skipCountdown();
     this.judged(correct, null);
+    return this.changed();
+  }
+
+  /** With no student devices: the choice the Team said, tapped by the teacher, and checked by the game. */
+  answerFor(choice: number): Result {
+    const s = this.session;
+    const open = s.open;
+    if (!s.noDevices) return no('Students answer on their devices.');
+    if (s.phase !== 'ANSWERING' || !open) return no('There’s nothing to answer.');
+    if (isTyped(open.question)) return no('Enter the answer the Team gave.');
+    if (!Number.isInteger(choice) || choice < 0 || choice >= open.question.choices.length) return no('Pick one of the answers.');
+    if (open.crossedOut === choice) return no('That answer was already wrong.');
+    if (this.counting) this.skipCountdown();
+    this.judged(choice === open.question.correct, choice);
+    return this.changed();
+  }
+
+  /** With no student devices: the number the Team said, typed by the teacher, and checked by the game. */
+  answerForTyped(text: string): Result {
+    const s = this.session;
+    const open = s.open;
+    if (!s.noDevices) return no('Students answer on their devices.');
+    if (s.phase !== 'ANSWERING' || !open) return no('There’s nothing to answer.');
+    if (open.question.kind !== 'number') return no('Mark the answer right or wrong.');
+    const clean = cleanTyped(text);
+    if (parseNumber(clean) === null) return no('Type the number the Team said.');
+    if (this.counting) this.skipCountdown();
+    open.teamText = clean;
+    this.judged(isRight(open.question, { text: clean }), null);
     return this.changed();
   }
 
@@ -508,6 +678,14 @@ export class CastlesEngine {
     open.crossedOut = choice;
     open.answeringTeamId = stealer;
     open.votes = [];
+    open.countdownUntil = null;
+    if (isTyped(open.question)) {
+      open.missedText = open.teamText ?? null;
+      open.teamText = null;
+      open.step = 'typing';
+      open.typed = [];
+      open.picks = [];
+    }
     open.deadline = this.deadline(s.settings.answerSeconds);
   }
 
@@ -601,9 +779,10 @@ export class CastlesEngine {
     s.lastTargetId = castle.id;
     if (castle.shield) {
       castle.shield = false;
-      open.result = { kind: 'blocked', weapon, teamId, targetId: castle.id, bricks: 0, destroyed: false };
+      open.result = { kind: 'blocked', weapon, teamId, targetId: castle.id, bricks: 0, destroyed: false, landed: false };
       return;
     }
+    const bricksBefore = Math.max(0, castleBricks(s.settings) - castle.knocked);
     castle.knocked = Math.min(castleBricks(s.settings), castle.knocked + bricks);
     attacker.landed++;
     const destroyed = castle.knocked >= castleBricks(s.settings);
@@ -613,7 +792,7 @@ export class CastlesEngine {
       castle.stampedes = 0;
       castle.streak = 0;
     }
-    open.result = { kind: 'knocked', weapon, teamId, targetId: castle.id, bricks, destroyed };
+    open.result = { kind: 'knocked', weapon, teamId, targetId: castle.id, bricks, destroyed, landed: false, bricksBefore };
   }
 
   /** Castles still standing, of the Teams in the game. */
@@ -632,8 +811,15 @@ export class CastlesEngine {
       return true;
     }
     const open = s.open;
+    if (s.phase === 'ANSWERING' && open?.countdownUntil != null && this.clock.now() >= open.countdownUntil) {
+      open.countdownUntil = null;
+      this.changed();
+      return true;
+    }
     if (!open?.deadline || this.clock.now() < open.deadline) return false;
-    if (s.phase === 'ANSWERING') this.settleAnswer();
+    if (s.phase === 'ANSWERING' && open.step === 'typing') this.endTyping();
+    else if (s.phase === 'ANSWERING' && open.step === 'voting') this.endVoting();
+    else if (s.phase === 'ANSWERING') this.settleAnswer();
     else if (s.phase === 'CHOOSING') this.settleChoice();
     else return false;
     this.changed();
@@ -645,6 +831,14 @@ export class CastlesEngine {
     return rankCastles(this.session);
   }
 
+  /** The projector shows the attack landing: from now on phones show what it did. */
+  landed(): Result {
+    const r = this.session.open?.result;
+    if (this.session.phase !== 'RESULT' || !r || r.landed !== false) return no('Nothing is in flight.');
+    r.landed = true;
+    return this.changed();
+  }
+
   /** After the result: the next Team's turn, or the final standings once one Castle is left. */
   next(): Result {
     const s = this.session;
@@ -652,6 +846,7 @@ export class CastlesEngine {
       this.built();
       return this.changed();
     }
+    if (this.counting) return this.skipCountdown();
     if (s.phase !== 'RESULT' || !s.open) return no('Finish this question first.');
     if (this.standing().length <= 1) {
       s.phase = 'FINAL';

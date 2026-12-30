@@ -1,3 +1,4 @@
+import { skippingCountdowns } from '../skip-countdowns';
 import { expect, test } from 'bun:test';
 import { CastlesEngine, createCastlesSession } from './engine';
 import { buildCastlesView } from './views';
@@ -6,7 +7,7 @@ function game() {
   let now = 0;
   let seed = 11;
   const clock = { now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 };
-  const engine = new CastlesEngine(
+  const engine = skippingCountdowns(new CastlesEngine(
     createCastlesSession({
       code: '123456',
       title: 'Fractions',
@@ -16,7 +17,7 @@ function game() {
       clock,
     }),
     clock,
-  );
+  ));
   const ids = ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Fin'].map((nickname) => {
     const joined = engine.join({ nickname });
     if (!joined.ok) throw new Error(joined.message);
@@ -84,4 +85,23 @@ test('students may design their Castle only in the lobby', () => {
   engine.start();
   engine.next(); // skip the building intro
   expect(view(ids[0]).me!.canCustomize).toBe(false);
+});
+
+test('phones see an attack as incoming, with the target as it was, until it lands on the projector', () => {
+  const { engine, members, view } = game();
+  engine.start();
+  engine.next(); // skip the building intro
+  const [first, , third] = engine.session.order;
+  for (const id of members(first)) engine.answer(id, 2);
+  for (const id of members(first)) engine.choose(id, third);
+  const student = members(third)[0];
+  expect(view(student).open!.result).toMatchObject({ kind: 'knocked', bricks: 2, incoming: true });
+  expect(view(student).castles.find((c) => c.id === third)!.bricksLeft).toBe(10);
+  // The projector itself always sees the outcome.
+  expect(view().open!.result!.incoming).toBe(false);
+  expect(view().castles.find((c) => c.id === third)!.bricksLeft).toBe(8);
+  expect(engine.landed().ok).toBe(true);
+  expect(view(student).open!.result!.incoming).toBe(false);
+  expect(view(student).castles.find((c) => c.id === third)!.bricksLeft).toBe(8);
+  expect(engine.landed().ok).toBe(false); // once
 });

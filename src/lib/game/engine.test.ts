@@ -1,3 +1,4 @@
+import { skippingCountdowns } from './skip-countdowns';
 import { describe, expect, test } from 'bun:test';
 import { CLASS_ID, createSession, Engine, nicknameProblem } from './engine';
 import { buildView } from './views';
@@ -20,11 +21,11 @@ function setup(names = ['Ana', 'Ben', 'Cy', 'Dee'], settings: Partial<Settings> 
       return seed / 2147483647;
     },
   };
-  const engine = new Engine(
+  const engine = skippingCountdowns(new Engine(
     // Answers stay where they were written unless a test shuffles them.
     createSession({ code: 'ABC234', setTitle: 'Test', questions, settings: { shuffleAnswers: false, ...settings }, clock }),
     clock,
-  );
+  ));
   const ids = names.map((nickname) => {
     const joined = engine.join({ nickname });
     if (!joined.ok) throw new Error(joined.message);
@@ -202,6 +203,31 @@ describe('Class Gauntlet engine', () => {
     const benView = buildView(engine.session, { ...opts, viewerId: ben });
     expect(benView.question!.prompt).toBe('Question 0');
     expect(JSON.stringify(benView)).not.toContain('"correct"');
+  });
+
+  test('Phones keep the Champion to themselves until the projector’s Spotlight lands', () => {
+    const { engine, ids } = setup();
+    const [one, ben] = ids;
+    expect(engine.startGame(one).ok).toBe(true);
+    const seen = (viewerId: string) => buildView(engine.session, { now: 0, pauseReason: null, viewerId }).game!.searching;
+    expect(seen(ben)).toBe(true);
+    expect(seen(one)).toBe(true);
+    expect(engine.spotlightLanded().ok).toBe(true);
+    expect(seen(ben)).toBe(false);
+    // Landing again (a reloaded projector sweeps again) changes nothing.
+    expect(engine.spotlightLanded().ok).toBe(true);
+    expect(seen(ben)).toBe(false);
+  });
+
+  test('Opening the question ends any search, and a round with no devices never searches', () => {
+    const { engine, ids } = setup();
+    expect(engine.startGame(ids[0]).ok).toBe(true);
+    expect(engine.openQuestion().ok).toBe(true);
+    expect(engine.session.game!.searching).toBeUndefined();
+
+    const solo = new Engine(createSession({ code: 'ABC234', setTitle: 'Test', questions, noDevices: true }));
+    expect(solo.startNamedRound('Ana').ok).toBe(true);
+    expect(buildView(solo.session, { now: 0, pauseReason: null }).game!.searching).toBe(false);
   });
 
   test('Rejoining with the secret restores the seat; late joiners are Comeback Crew', () => {
@@ -449,10 +475,10 @@ describe('Champion with no student devices', () => {
   function noDevices(settings: Partial<Settings> = {}) {
     let now = 1_000_000;
     const clock = { now: () => now, random: () => 0.5 };
-    const engine = new Engine(
+    const engine = skippingCountdowns(new Engine(
       createSession({ code: 'ABC234', setTitle: 'Test', questions, settings: { questionsPerGame: 3, strikes: 2, shuffleAnswers: false, ...settings }, noDevices: true, clock }),
       clock,
-    );
+    ));
     const ok = (result: { ok: boolean; message?: string }) => expect(result).toEqual({ ok: true });
     /** Plays one question: the champion looks away, the class votes, the champion answers. */
     const play = (classMajority: number | null, oneChoice: number) => {
@@ -648,10 +674,10 @@ describe('Champion questions', () => {
     function play(shuffleAnswers: boolean) {
       let seed = 7;
       const clock = { now: () => 1_000_000, random: () => ((seed = (seed * 16807) % 2147483647) / 2147483647) };
-      const engine = new Engine(
+      const engine = skippingCountdowns(new Engine(
         createSession({ code: 'ABC234', setTitle: 'T', questions: wordy, settings: { shuffleAnswers, questionsPerGame: 6, rescueStreak: 0 }, clock }),
         clock,
-      );
+      ));
       const [one, ben] = ['Ana', 'Ben'].map((nickname) => {
         const joined = engine.join({ nickname });
         if (!joined.ok) throw new Error(joined.message);

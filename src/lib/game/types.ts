@@ -5,14 +5,24 @@
  */
 
 import type { RichQuestion } from '../rich/text';
+import type { NumberAnswer } from './answers';
 
 export type Question = {
   id: string;
   prompt: string;
-  /** Two to four answers. The original game used three. */
+  /**
+   * The Answer Kind (see answers.ts): absent for Multiple Choice, the only
+   * kind before the others existed, so older saves need nothing new.
+   */
+  kind?: 'short' | 'number';
+  /** Multiple Choice: two to four answers. The original game used three. Empty for the other kinds. */
   choices: string[];
-  /** Index into `choices`. */
+  /** Multiple Choice: index into `choices`. -1 for the other kinds. */
   correct: number;
+  /** Short Answer: the Accepted Answers. */
+  accepted?: string[];
+  /** Number Answer: the correct number and its Margin; an import may bring several, any of which counts. */
+  numbers?: NumberAnswer[];
   explanation?: string;
   /** Concepts the question covers; a Topic gathers questions across banks. */
   topics?: string[];
@@ -141,18 +151,20 @@ export type Phase =
 
 export type EndReason = 'flameout' | 'deck_survived' | 'mob_emptied';
 
-export type Answer = { playerId: string; choice: number; ms: number };
+/** A classmate's answer: a choice for Multiple Choice (-1 otherwise), or the words or number they typed. */
+export type Answer = { playerId: string; choice: number; ms: number; text?: string };
 
 export type HelpResult =
-  | { type: 'poll'; choice: number; count: number; total: number }
+  /** For a Short Answer or Number Answer, `choice` is -1 and `text` the answer most of the class typed. */
+  | { type: 'poll'; choice: number; count: number; total: number; text?: string }
   | {
       type: 'ask';
-      speakers: { playerId: string; nickname: string; choice: number }[];
+      speakers: { playerId: string; nickname: string; choice: number; text?: string }[];
       bonusEach: number;
     }
-  | { type: 'trust'; choice: number; counts: number[] }
-  /** Poll the Class with no student devices: the Class Majority. */
-  | { type: 'majority'; choice: number };
+  | { type: 'trust'; choice: number; counts: number[]; text?: string }
+  /** Ask the Class with no student devices: the Class Majority (for a Number Answer, the number). */
+  | { type: 'majority'; choice: number; text?: string };
 
 export type Attempt = {
   id: string;
@@ -162,6 +174,8 @@ export type Attempt = {
   startedAt: number;
   /** Absolute time the class's answers lock; null while paused. */
   deadline: number | null;
+  /** While the Countdown before the class sees the question runs: when it ends. */
+  countdownUntil?: number | null;
   /** Remaining ms while paused in Phase A. */
   pausedRemainingMs: number | null;
   /** When the current pause began, so paused time doesn't count against anyone's speed. */
@@ -169,14 +183,27 @@ export type Attempt = {
   eligible: string[];
   answers: Answer[];
   phaseBStartedAt: number | null;
+  /** The Champion's choice, once locked; -1 for a typed answer. */
   oneAnswer: number | null;
+  /** Short Answer or Number Answer: what the Champion typed (or, with no student devices, the number the teacher typed). */
+  oneText?: string | null;
+  /** Short Answer with no student devices: the teacher's call on the Champion's spoken answer. */
+  oneJudged?: boolean | null;
   oneMs: number | null;
   helpUsed: Help | null;
   helpResult: HelpResult | null;
   /** No student devices only: false while the Champion looks away and before the class sees the question. */
   classShown?: boolean;
-  /** No student devices only: the Class Majority the teacher tapped, or null when they skipped it. */
+  /** No student devices only: the Class Majority the teacher tapped, or null when they skipped it (-1 for the other Answer Kinds). */
   classMajority?: number | null;
+  /** No student devices, Number Answer: the number most of the class gave, as the teacher typed it. */
+  classMajorityText?: string | null;
+  /** No student devices, Short Answer: the teacher's call on the class's spoken answer. */
+  classMajorityRight?: boolean | null;
+  /** Typed Short Answers the teacher accepted (by match key), once checked. */
+  acceptedTyped?: string[];
+  /** The teacher is checking the typed Short Answers that didn't match, before the reveal. */
+  checking?: boolean;
 };
 
 export type ScoreDelta = { playerId: string; points: number; reason: string };
@@ -184,6 +211,9 @@ export type ScoreDelta = { playerId: string; points: number; reason: string };
 export type RevealResult = {
   correct: number;
   oneAnswer: number;
+  /** Short Answer and Number Answer: the right answer in words, and what the Champion gave. */
+  answerText?: string;
+  oneText?: string | null;
   oneCorrect: boolean;
   counts: number[];
   demoted: string[];
@@ -236,6 +266,8 @@ export type Game = {
   active: Attempt | null;
   reveal: RevealResult | null;
   result: GameResult | null;
+  /** The projector's Spotlight is still sweeping for the Champion, so phones keep who it is to themselves. Absent once it lands, and in older saves. */
+  searching?: boolean;
 };
 
 export type Session = {

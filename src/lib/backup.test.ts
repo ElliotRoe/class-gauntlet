@@ -71,3 +71,21 @@ test('files that aren’t backups are refused with a reason', () => {
   expect(readBackup('{"kind":"class-gauntlet-backup","version":1,"data":{"banks":{}}}')).toEqual({ problem: expect.stringContaining('damaged') });
   expect(readBackup('{"kind":"class-gauntlet-backup","version":1,"data":{"pictures":"x"}}')).toEqual({ problem: expect.stringContaining('damaged') });
 });
+
+test('a backup keeps Short Answers and Number Answers as they are', () => {
+  const typed = {
+    id: 'b2',
+    title: 'Typed',
+    updatedAt: 2,
+    questions: [
+      { id: 's', prompt: 'Capital of Peru?', kind: 'short', choices: [], correct: -1, accepted: ['Lima', 'Lima, Peru'] },
+      { id: 'n', prompt: 'Half of 1?', kind: 'number', choices: [], correct: -1, numbers: [{ value: 0.5 }, { value: 330, margin: 10 }] },
+    ],
+  };
+  const backup = collectBackup(memory({ 'classgauntlet:sets': JSON.stringify([typed]) }));
+  const read = readBackup(JSON.stringify(backup));
+  if ('problem' in read) throw new Error(read.problem);
+  const restored = memory();
+  restoreBackup(restored, read);
+  expect(JSON.parse(restored.map.get('classgauntlet:sets')!)).toEqual([typed]);
+});

@@ -60,7 +60,8 @@
     overflow: hidden;
     display: flex;
     align-items: center;
-    gap: 0.9rem;
+    /* a clear gap between the shape and letter and the answer itself */
+    gap: 0.9rem 1.5rem;
     min-height: 5rem;
     padding: 0.9rem 1.1rem;
     border: none;
@@ -100,6 +101,7 @@
   .big {
     min-height: 7rem;
     padding: 1.2rem 1.6rem;
+    column-gap: 2rem;
   }
   .big .text {
     font-size: clamp(1.4rem, 2.6vw, 2.4rem);
@@ -110,11 +112,13 @@
     gap: 0.35rem;
     flex: none;
   }
+  /* The letter in a pale tint of the block's colour, so it reads apart from the white answer. */
   .letter {
     font-family: var(--serif);
     font-weight: 800;
     font-size: 1.3rem;
     line-height: 1;
+    color: color-mix(in srgb, var(--c) 30%, var(--paper));
     text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
   }
   .big .letter {

@@ -116,7 +116,7 @@
         </article>
       </div>
       <ul class="lifelines">
-        <li><span class="ico"><LifelineIcon help="poll" /></span><span><b>Poll the Class</b> See how many classmates chose an answer.</span></li>
+        <li><span class="ico"><LifelineIcon help="poll" /></span><span><b>Ask the Class</b> See how many classmates chose an answer.</span></li>
         <li><span class="ico"><LifelineIcon help="ask" /></span><span><b>Ask Two</b> One classmate who was right and one who wasn’t explain out loud.</span></li>
         <li><span class="ico"><LifelineIcon help="trust" /></span><span><b>Go with the Class</b> Lock in the most popular answer.</span></li>
       </ul>

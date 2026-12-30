@@ -1,9 +1,11 @@
 import JSZip from 'jszip';
 import type { Picture } from '@teacherdotdev/question-commons';
+import { answerText, parseNumber, type NumberAnswer } from '../game/answers';
 import type { Question, QuestionBank } from '../game/types';
 import { randomId } from '../game/engine';
 import { fromPlain, hasContent, isPlain, pictureNote, picturesIn, plainOf, type RichMark, type RichNode, type RichText } from '../rich/text';
-import { cleanQuestion } from './edit';
+import { numberCell } from './csv';
+import { acceptedFrom, cleanAccepted, cleanNumbers, cleanQuestion } from './edit';
 import type { ImportResult } from './import';
 
 /**
@@ -14,6 +16,13 @@ import type { ImportResult } from './import';
  * Test Parrot has no place for rides in `classGauntlet` fields it ignores:
  *
  * - a question's explanation, as `classGauntlet.explanation` on the question;
+ * - a Short Answer's every Accepted Answer, as `classGauntlet.accepted`: the
+ *   question is Test Parrot's `short-answer`, its first Accepted Answer the
+ *   `suggestedAnswer`;
+ * - a Number Answer's numbers and Margins, as `classGauntlet.numbers`: Test
+ *   Parrot has no number question, so it is a `short-answer` too, the
+ *   numbers written out ("12 (± 0.5)") as its `suggestedAnswer`, which is
+ *   read back as a Number Answer when the `classGauntlet` field is gone;
  * - a Picture's width as a share of its natural width, as `classGauntlet.ratio`
  *   on its image node;
  * - a Picture only an explanation shows, declared in the record's own
@@ -52,7 +61,8 @@ type FileQuestion = {
   stem: Document;
   topics?: string[];
   choices?: FileChoice[];
-  classGauntlet?: { explanation?: Document };
+  suggestedAnswer?: Document;
+  classGauntlet?: { explanation?: Document; accepted?: string[]; numbers?: NumberAnswer[] };
 };
 type FileRecord = {
   format: string;
@@ -259,13 +269,27 @@ async function recordOf(set: QuestionBank, picture: Lookup, files: Map<string, U
   const questions: FileQuestion[] = set.questions.map((q, i) => {
     const id = `q${i + 1}`;
     const { prompt, choices, explanation } = words(q);
+    const why = explanation && hasContent(explanation) ? { explanation: doc(toFile(explanation, pictures, behind)) } : {};
+    const stem = doc(toFile(prompt, pictures, shown));
+    const topics = q.topics?.length ? { topics: q.topics } : {};
+    if (q.kind === 'short' || q.kind === 'number') {
+      const suggested = q.kind === 'short' ? (q.accepted?.[0] ?? '') : answerText(q);
+      return {
+        id,
+        type: 'short-answer',
+        stem,
+        ...topics,
+        ...(suggested ? { suggestedAnswer: doc(toFile(fromPlain(suggested), pictures, shown)) } : {}),
+        classGauntlet: { ...why, ...(q.kind === 'short' ? { accepted: q.accepted ?? [] } : { numbers: q.numbers ?? [] }) },
+      };
+    }
     return {
       id,
       type: 'multiple-choice',
-      stem: doc(toFile(prompt, pictures, shown)),
-      ...(q.topics?.length ? { topics: q.topics } : {}),
+      stem,
+      ...topics,
       choices: choices.map((c, j) => ({ id: `${id}-c${j + 1}`, content: doc(toFile(c, pictures, shown)), correct: j === q.correct })),
-      ...(explanation && hasContent(explanation) ? { classGauntlet: { explanation: doc(toFile(explanation, pictures, behind)) } } : {}),
+      ...(why.explanation ? { classGauntlet: why } : {}),
     };
   });
 
@@ -375,18 +399,53 @@ export const cropInBrowser: Cropper = async (picture, crop) => {
 const TYPE_NAMES: Record<string, string> = {
   matching: 'matching',
   'fill-in-the-blank': 'fill in the blank',
-  'short-answer': 'short answer',
   multipart: 'multipart',
 };
 
+/** One number as Class Gauntlet writes it, and its Margin: "1,200" or "12 (± 0.5)". */
+const WRITTEN_NUMBER = /^(.+?)(?:\s*\(±\s*(.+?)\))?$/;
+
+/**
+ * A suggested answer that is only numbers, as a Number Answer writes them
+ * ("12 (± 0.5) or 13"), or null when it's words.
+ */
+function numbersIn(text: string): NumberAnswer[] | null {
+  const numbers: NumberAnswer[] = [];
+  for (const part of text.split(/\s+or\s+/)) {
+    const [, number, margin] = WRITTEN_NUMBER.exec(part.trim()) ?? [];
+    const value = number ? numberCell(number) : null;
+    const slack = margin ? parseNumber(margin) : null;
+    if (value === null || (margin && slack === null)) return null;
+    numbers.push(slack ? { value, margin: Math.abs(slack) } : { value });
+  }
+  return numbers.length ? numbers : null;
+}
+
+/**
+ * A Test Parrot short answer's answer fields: what Class Gauntlet wrote in
+ * `classGauntlet`, else its Suggested Answer, a Number Answer when that is a
+ * number, or why it can't be played.
+ */
+function typedAnswer(q: FileQuestion, suggested: string): Pick<Question, 'kind' | 'accepted' | 'numbers'> | { problem: string } {
+  const numbers = cleanNumbers(Array.isArray(q.classGauntlet?.numbers) ? q.classGauntlet.numbers : []);
+  if (numbers.length) return { kind: 'number', numbers };
+  const accepted = cleanAccepted(Array.isArray(q.classGauntlet?.accepted) ? q.classGauntlet.accepted.map(String) : []);
+  if (accepted.length) return { kind: 'short', accepted };
+  const found = acceptedFrom(suggested);
+  if ('problem' in found) return found;
+  const written = numbersIn(found.accepted);
+  return written ? { kind: 'number', numbers: written } : { kind: 'short', accepted: [found.accepted] };
+}
+
 /** Why a question can't be played before its words are read, or null when it may be. */
 function unplayable(q: FileQuestion): string | null {
+  if (q.type === 'short-answer') return null;
   if (q.type !== 'multiple-choice' && q.type !== 'true-false')
-    return `it is ${TYPE_NAMES[q.type] ?? `a kind of question Class Gauntlet doesn't know (“${q.type}”)`}, and Class Gauntlet plays only multiple choice with one right answer.`;
+    return `it is ${TYPE_NAMES[q.type] ?? `a kind of question Class Gauntlet doesn't know (“${q.type}”)`}, and Class Gauntlet plays only Multiple Choice, Short Answer and Number Answer.`;
   const choices = Array.isArray(q.choices) ? q.choices : [];
   if (choices.length < 2 || choices.length > 4) return `it has ${choices.length} answer choices, and Class Gauntlet plays 2 to 4.`;
   const right = choices.filter((c) => c.correct === true).length;
-  if (right > 1) return 'it has more than one right answer, and Class Gauntlet plays only multiple choice with one.';
+  if (right > 1) return 'it has more than one right answer, and Class Gauntlet plays Multiple Choice with only one.';
   if (!right) return 'no answer choice is marked right.';
   return null;
 }
@@ -520,8 +579,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> => !!value &
 /**
  * Reads a Bank File, or any Test Parrot package or record, into the shape
  * importQuestionFile gives. Each bank becomes a set and Exams are left
- * behind. Only multiple choice and true/false with two to four answers and
- * one right one come in; every other question is left out and named in
+ * behind. Multiple choice and true/false with two to four answers and one
+ * right one come in, and short answers as Short Answers (or Number Answers,
+ * see above); every other question is left out and named in
  * `errors`. `pictures` are keyed by the file's asset ids. A Picture Crop is
  * cut by `crop`; where it can't be, the whole picture is shown.
  */
@@ -598,14 +658,37 @@ export async function readBankFile(
         errors.push(`${where}: ${why}`);
         continue;
       }
+      const explained = async () => {
+        const explanation = q.classGauntlet?.explanation ? await reader.document(q.classGauntlet.explanation) : undefined;
+        return explanation && hasContent(explanation) ? { explanation } : {};
+      };
+      const topics = Array.isArray(q.topics) ? q.topics.filter((t) => typeof t === 'string' && t.trim()) : [];
+      if (q.type === 'short-answer') {
+        // A typed answer is words, so the Suggested Answer's pictures and formatting stay behind.
+        const answer = typedAnswer(q, q.suggestedAnswer ? plainOf(await reader.rich(q.suggestedAnswer.content)) : '');
+        if ('problem' in answer) {
+          errors.push(`${where}: ${answer.problem}`);
+          continue;
+        }
+        questions.push(
+          cleanQuestion({
+            id: randomId(),
+            prompt: '',
+            choices: [],
+            correct: -1,
+            ...answer,
+            ...(topics.length ? { topics } : {}),
+            rich: { prompt: await reader.document(q.stem), choices: [], ...(await explained()) },
+          }),
+        );
+        continue;
+      }
       const choices = await Promise.all(q.choices!.map((c) => reader.document(c.content)));
       const clash = unplayableChoices(choices);
       if (clash) {
         errors.push(`${where}: ${clash}`);
         continue;
       }
-      const explanation = q.classGauntlet?.explanation ? await reader.document(q.classGauntlet.explanation) : undefined;
-      const topics = Array.isArray(q.topics) ? q.topics.filter((t) => typeof t === 'string' && t.trim()) : [];
       questions.push(
         cleanQuestion({
           id: randomId(),
@@ -613,7 +696,7 @@ export async function readBankFile(
           choices: [],
           correct: q.choices!.findIndex((c) => c.correct === true),
           ...(topics.length ? { topics } : {}),
-          rich: { prompt: await reader.document(q.stem), choices, ...(explanation && hasContent(explanation) ? { explanation } : {}) },
+          rich: { prompt: await reader.document(q.stem), choices, ...(await explained()) },
         }),
       );
     }

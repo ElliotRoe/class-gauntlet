@@ -1,25 +1,28 @@
 // @ts-nocheck: a standalone Node drawing script, not app code.
-// Castles pieces the shared-art pass added: the dithered glow pool under the
+// Castles pieces the shared-art pass added: the glow ring round the
 // castle whose turn it is (Team tones, so one sheet per Team colour), and the
 // small Raise Shield icon (the Shield's own magic blues, as a heater shield).
 //   node src/lib/art/castles/tools/draw-pieces.mjs && bun src/lib/art/build.ts
 import { Grid, writeSprite, checker } from '../../tools/kit.mjs';
 
-// ── Glow pool: 120×34, centred under a castle. A bright core, a ring of the Team colour,
-// a checker-dithered halo; four frames swell and settle (STYLE.md §3.5: glow is drawn).
-function pool(grow) {
-  const w = 120, h = 34, g = new Grid(w, h), cx = w / 2, cy = h / 2;
+// ── Glow ring: 120×34, centred on the castle's foot (castle row 68). One continuous ring round
+// the mound, drawn as glow (STYLE.md §3.5): a bright inner line, a band of the Team colour and a
+// checker-dithered halo outside it; four frames swell and settle. The game shows this one sprite
+// twice, its back half behind the castle and its front half over the mound, split at the middle
+// row where the ring runs straight up and down, so the two halves always meet.
+function ring(grow) {
+  const w = 120, h = 34, g = new Grid(w, h), cx = (w - 1) / 2, cy = (h - 1) / 2;
   const e = (x, y, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
-  g.fill((x, y) => e(x, y, 58, 16.5) <= 1, (x, y, px, py) => {
-    const core = e(x, y, 26 + grow * 2, 6 + grow * 0.6), ring = e(x, y, 40 + grow * 3, 10 + grow), halo = e(x, y, 50 + grow * 3, 14 + grow * 0.8);
-    if (core <= 1) return core <= 0.2 ? 'S0' : 'TL';
-    if (ring <= 1) return checker(px, py) || ring <= 0.8 ? 'T' : 'TL';
-    if (halo <= 1) return checker(px, py) ? 'T' : null;
-    return checker(px, py) && (px + py) % 4 === 0 ? 'TD' : null;
+  const rx = 50, ry = 10;
+  g.fill((x, y) => e(x, y, rx + 3 + grow * 2, ry + 1.5 + grow) <= 1 && e(x, y, rx - 5, ry - 3) > 1, (x, y, px, py) => {
+    if (e(x, y, rx - 3.5, ry - 2) <= 1) return 'TL';
+    if (e(x, y, rx, ry) <= 1) return 'T';
+    if (e(x, y, rx + 1, ry + 0.6) <= 1) return 'TD';
+    return checker(px, py) ? 'T' : null;
   });
   return g;
 }
-writeSprite('effects/glow-pool.sprite.json', [pool(0), pool(1), pool(2), pool(1)], { durations: [260, 200, 360, 200], tags: [{ name: 'pulse', from: 0, to: 3 }], pivot: { x: 60, y: 17 } });
+writeSprite('effects/glow-ring.sprite.json', [ring(0), ring(1), ring(2), ring(1)], { durations: [260, 200, 360, 200], tags: [{ name: 'pulse', from: 0, to: 3 }], pivot: { x: 60, y: 17 } });
 
 // ── Raise Shield icon (12×12): a heater shield in the Shield's magic blues with a bright cross.
 {

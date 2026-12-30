@@ -3,6 +3,7 @@
   // filters a table (see FilterChips). Click to select, Shift- or Cmd-click
   // for more; + adds, and dragging carries the selection.
   import Rich from '../rich/Rich.svelte';
+  import { answerText, KIND_LABEL } from '../game/answers';
   import type { Question } from '../game/types';
   import { Plus } from '@lucide/svelte';
   import { browse, libraryTopics, select, type QuestionFilter, type Selection } from '../questions/browse';
@@ -99,6 +100,7 @@
           <span class="prompt"><Rich rich={row.question.rich?.prompt} text={row.question.prompt} /></span>
           <span class="meta">
             <span>{row.bank.title}</span>
+            {#if row.question.kind}<span class="kind" title={answerText(row.question)}>{KIND_LABEL[row.question.kind]}</span>{/if}
             {#each row.question.topics ?? [] as topic (topic)}<span class="topic">{topic}</span>{/each}
           </span>
         </button>
@@ -248,6 +250,12 @@
     border-radius: 999px;
     background: var(--paper-low);
     border: 1px solid var(--line);
+  }
+  .kind {
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    font-weight: 600;
   }
   .none {
     color: var(--muted);

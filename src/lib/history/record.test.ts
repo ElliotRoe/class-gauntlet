@@ -1,3 +1,4 @@
+import { skippingCountdowns } from '../game/skip-countdowns';
 import { expect, test } from 'bun:test';
 import { createSession, Engine } from '../game/engine';
 import { createPerilSession, PerilEngine } from '../game/peril/engine';
@@ -9,7 +10,7 @@ const clock = { now: () => 1_000, random: () => ((seed = (seed * 16807) % 214748
 const question = { id: 'q', prompt: 'Q', choices: ['a', 'b'], correct: 0 };
 
 test('a Champion Session is remembered with its title and every student’s rank and points', () => {
-  const engine = new Engine(createSession({ code: '111111', setTitle: 'Fractions', questions: [question], clock }), clock);
+  const engine = skippingCountdowns(new Engine(createSession({ code: '111111', setTitle: 'Fractions', questions: [question], clock }), clock));
   for (const nickname of ['Ana', 'Ben']) engine.join({ nickname });
   engine.session.players[1].points = 30;
   expect(recordOf(engine.session, 61_000)).toEqual({
@@ -48,7 +49,7 @@ test('a Peril! Session in Teams is remembered with Team standings and each stude
 
 test('a Classic Session is remembered with each student ranked by right answers (or points, when scored)', async () => {
   const { ClassicEngine, createClassicSession } = await import('../game/classic/engine');
-  const engine = new ClassicEngine(createClassicSession({ code: '333333', title: 'Facts', questions: [question], settings: { shuffleAnswers: false }, clock }), clock);
+  const engine = skippingCountdowns(new ClassicEngine(createClassicSession({ code: '333333', title: 'Facts', questions: [question], settings: { shuffleAnswers: false }, clock }), clock));
   const ids = ['Ana', 'Ben'].map((nickname) => {
     const joined = engine.join({ nickname });
     if (!joined.ok) throw new Error(joined.message);
@@ -66,10 +67,10 @@ test('a Classic Session is remembered with each student ranked by right answers 
 });
 
 test('a Castles Session is remembered with its title, Team standings and each student’s Team; points are Bricks left', () => {
-  const engine = new CastlesEngine(
+  const engine = skippingCountdowns(new CastlesEngine(
     createCastlesSession({ code: '333333', title: 'Unit 4', questions: [question], teamNames: ['Red', 'Blue'], settings: { shuffleAnswers: false }, clock }),
     clock,
-  );
+  ));
   for (const nickname of ['Ana', 'Ben']) engine.join({ nickname });
   engine.start();
   engine.next(); // skip the building intro

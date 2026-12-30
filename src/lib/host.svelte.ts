@@ -31,6 +31,9 @@ import { picturesIn } from './rich/text';
 
 const savedKey = 'classgauntlet:host';
 
+/** A typed answer from a phone: only a string gets through to the rules. */
+const typedOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
 type Saved = { session: Session | PerilSession | ClassicSession | CastlesSession; kicked: string[] };
 
 /** Any Game Mode's rules; they all share joining, leaving and the clock. */
@@ -327,15 +330,17 @@ class HostRoom {
       if (engine instanceof PerilEngine) {
         if (message.type === 'buzz') result = engine.buzz(playerId);
         else if (message.type === 'vote') result = engine.answer(playerId, Number(message.choice));
+        else if (message.type === 'peril-typed') result = engine.answerTyped(playerId, String(message.text ?? ''));
         else if (message.type === 'wager') result = engine.wager(playerId, Number(message.amount));
         else if (message.type === 'pick') result = engine.pickTile(Number(message.column), Number(message.row), playerId);
         else if (message.type === 'choose-team') result = engine.chooseTeam(playerId, String(message.teamId));
         else return;
       } else if (engine instanceof ClassicEngine) {
-        if (message.type === 'classic-answer') result = engine.answer(playerId, Number(message.choice));
+        if (message.type === 'classic-answer') result = engine.answer(playerId, Number(message.choice), typedOf(message.text));
         else return;
       } else if (engine instanceof CastlesEngine) {
-        if (message.type === 'castle-vote') result = engine.answer(playerId, Number(message.choice));
+        if (message.type === 'castle-vote') result = engine.answer(playerId, Number(message.choice), typedOf(message.text));
+        else if (message.type === 'castle-pick') result = engine.pick(playerId, String(message.key ?? ''));
         else if (message.type === 'castle-target') result = engine.choose(playerId, String(message.target));
         else if (message.type === 'castle-design' && message.patch && typeof message.patch === 'object') {
           // The engine checks every value; only plain fields get through to it.
@@ -349,8 +354,8 @@ class HostRoom {
           });
         } else if (message.type === 'choose-team') result = engine.chooseTeam(playerId, String(message.teamId));
         else return;
-      } else if (message.type === 'answer') result = engine.answer(playerId, message.attemptId, message.choice);
-      else if (message.type === 'one-answer') result = engine.oneAnswer(playerId, message.attemptId, message.choice);
+      } else if (message.type === 'answer') result = engine.answer(playerId, message.attemptId, Number(message.choice), typedOf(message.text));
+      else if (message.type === 'one-answer') result = engine.oneAnswer(playerId, message.attemptId, Number(message.choice), typedOf(message.text));
       else if (message.type === 'rescue-vote') result = engine.rescueVote(playerId, String(message.playerId));
       else if (message.type === 'help')
         result =

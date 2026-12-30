@@ -1,6 +1,7 @@
 import { roundLength, standings, type Standing } from './engine';
 import type { EndReason, GameResult, Help, HelpResult, Phase, Role, ScoreDelta, Session } from './types';
 import { richShown, type RichQuestion } from '../rich/text';
+import { groupTyped, isRight, missesToReview, type TypedGroup } from './answers';
 
 /**
  * What a screen is allowed to see. The projector gets the public view; each
@@ -46,6 +47,8 @@ export type View = {
     /** The Class Streak toward a Rescue, and Rescues earned and waiting for someone to bring back; null when Rescues are off. */
     classStreak: null | { count: number; length: number; saved: number };
     result: GameResult | null;
+    /** The projector's Spotlight is still sweeping: phones wait together without saying who the Champion is. */
+    searching: boolean;
   };
   /** A Rescue vote, while it's on. */
   rescue: null | {
@@ -63,6 +66,13 @@ export type View = {
     index: number;
     /** No student devices only: the Champion is looking away and the class hasn't seen the question yet. */
     peeking: boolean;
+    /** Ms left of the Countdown before the class sees the question, measured when this view was made; null when it isn't running. */
+    countdownMs: number | null;
+    /** The Answer Kind: null for Multiple Choice. */
+    kind: 'short' | 'number' | null;
+    /** The teacher is checking typed Short Answers that missed; the misses, grouped, on the teacher's screen only. */
+    checking: boolean;
+    misses: TypedGroup[] | null;
     /** Hidden on the projector and from The One while the class answers. */
     prompt: string | null;
     choices: string[] | null;
@@ -77,8 +87,14 @@ export type View = {
     helpUsed: Help | null;
     helpResult: HelpResult | null;
     oneAnswer: number | null;
+    /** What the Champion typed, once locked (with no student devices, the number the teacher typed). */
+    oneText: string | null;
     reveal: null | {
       correct: number;
+      /** Short Answer and Number Answer: the right answer in words. */
+      answerText: string | null;
+      /** Short Answer and Number Answer: what the class typed, grouped, most common first. */
+      typed: TypedGroup[] | null;
       oneCorrect: boolean;
       counts: number[];
       explanation: string | null;
@@ -105,6 +121,10 @@ export type View = {
     /** May answer the open Phase A question. */
     eligible: boolean;
     myAnswer: number | null;
+    /** What this student typed, for a Short Answer or Number Answer. */
+    myText: string | null;
+    /** Once revealed: whether this student's answer was right (the Champion's included); null with no answer or before the reveal. */
+    myRight: boolean | null;
     isSpeaker: boolean;
     delta: number;
     demoted: boolean;
@@ -133,9 +153,11 @@ export function buildView(
   // With no student devices the class reads the question off the screen while the
   // Champion looks away; it hides again while the Champion turns back.
   const peeking = !!s.noDevices && s.phase === 'PHASE_A' && !active?.classShown;
-  const promptVisible = s.noDevices
-    ? s.phase !== 'PHASE_A_LOCKED' && !peeking
-    : !classPhase || (viewerAnswersNow && viewer?.role !== 'one');
+  const countdownMs =
+    s.phase === 'PHASE_A' && active?.countdownUntil != null && options.now < active.countdownUntil ? active.countdownUntil - options.now : null;
+  const promptVisible =
+    countdownMs === null &&
+    (s.noDevices ? s.phase !== 'PHASE_A_LOCKED' && !peeking : !classPhase || (viewerAnswersNow && viewer?.role !== 'one'));
   const revealed = s.phase === 'REVEAL' ? (game?.reveal ?? null) : null;
 
   const view: View = {
@@ -181,6 +203,7 @@ export function buildView(
               ? null
               : { count: game.classStreak ?? 0, length: s.settings.rescueStreak, saved: game.rescuesEarned ?? 0 },
           result: s.phase === 'REVEAL' || s.phase === 'LEADERBOARD' ? game.result : null,
+          searching: s.phase === 'BETWEEN' && !!game.searching,
         }
       : null,
     rescue:
@@ -204,6 +227,10 @@ export function buildView(
             attemptId: active.id,
             index: active.index,
             peeking,
+            countdownMs,
+            kind: active.question.kind ?? null,
+            checking: s.phase === 'ONE_LOCKED' && !!active.checking,
+            misses: null,
             prompt: promptVisible ? active.question.prompt : null,
             choices: promptVisible ? active.question.choices : null,
             rich: richShown(active.question, promptVisible, !!revealed),
@@ -221,9 +248,14 @@ export function buildView(
             helpUsed: active.helpUsed,
             helpResult: active.helpResult,
             oneAnswer: s.phase === 'ONE_LOCKED' || s.phase === 'REVEAL' ? active.oneAnswer : null,
+            oneText: s.phase === 'ONE_LOCKED' || s.phase === 'REVEAL' ? (active.oneText ?? null) : null,
             reveal: revealed
               ? {
                   correct: revealed.correct,
+                  answerText: revealed.answerText ?? null,
+                  typed: active.question.kind
+                    ? groupTyped(active.question, active.answers.map((a) => ({ text: a.text, at: a.ms })), active.acceptedTyped ?? [])
+                    : null,
                   oneCorrect: revealed.oneCorrect,
                   counts: revealed.counts,
                   explanation: active.question.explanation?.trim() || null,
@@ -242,8 +274,14 @@ export function buildView(
     history: s.history.map((h) => ({ ordinal: h.ordinal, oneNickname: name(h.oneId), reason: h.reason, bankedByOne: h.bankedByOne })),
   };
 
+  if (!viewer && view.question?.checking && active) {
+    const typed = active.answers.map((a) => ({ text: a.text, at: a.ms }));
+    if (active.oneText != null) typed.push({ text: active.oneText, at: Number.MAX_SAFE_INTEGER });
+    view.question.misses = missesToReview(active.question, typed);
+  }
   if (viewer) {
-    const mine = active?.answers.find((a) => a.playerId === viewer.id)?.choice ?? null;
+    const answer = active?.answers.find((a) => a.playerId === viewer.id);
+    const mine = answer?.choice ?? null;
     const delta = revealed ? revealed.deltas.filter((d) => d.playerId === viewer.id).reduce((t, d) => t + d.points, 0) : 0;
     const payout = s.phase === 'REVEAL' || s.phase === 'LEADERBOARD' ? (game?.result?.payouts.find((p) => p.playerId === viewer.id)?.points ?? 0) : 0;
     view.self = {
@@ -255,6 +293,15 @@ export function buildView(
       rank: table.find((row) => row.playerId === viewer.id)?.rank ?? 0,
       eligible: viewerAnswersNow,
       myAnswer: viewer.id === game?.oneId ? (active?.oneAnswer ?? null) : mine,
+      myText: viewer.id === game?.oneId ? (active?.oneText ?? null) : (answer?.text ?? null),
+      myRight:
+        !revealed || !active
+          ? null
+          : viewer.id === game?.oneId
+            ? revealed.oneCorrect
+            : answer
+              ? isRight(active.question, answer, active.acceptedTyped ?? [])
+              : null,
       isSpeaker:
         active?.helpResult?.type === 'ask' && active.helpResult.speakers.some((sp) => sp.playerId === viewer.id),
       delta,

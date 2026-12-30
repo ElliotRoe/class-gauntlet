@@ -52,7 +52,7 @@ export type CastlesSettings = {
   assign: 'auto' | 'manual';
   /** Right answers it takes to destroy a Castle; a Castle has twice this many Bricks. */
   rightAnswersToDestroy: number;
-  /** Seconds a Team has to vote on an answer. */
+  /** Seconds a Team has to vote on an answer (or, for a Short Answer or Number Answer, to type one). */
   answerSeconds: number;
   /** Seconds a Team has to vote on which Castle to attack, or to raise its Shield. */
   chooseSeconds: number;
@@ -113,6 +113,9 @@ export const stampedeTarget = (target: Target): string | null => (target.startsW
 /** How long the castles take to build before the first question (ms). */
 export const BUILD_MS = 5000;
 
+/** How long a Team has to vote among the Short Answers its members typed (ms). */
+export const TYPED_VOTE_MS = 15_000;
+
 export type CastlesPhase =
   /** Students are joining and designing their Castles. */
   | 'LOBBY'
@@ -145,6 +148,24 @@ export type OpenQuestion = {
   votes: Vote<number>[];
   /** When the running clock (answering or choosing) runs out. */
   deadline: number | null;
+  /** While the Countdown before the question runs: when it ends. Absent in games saved before it existed. */
+  countdownUntil?: number | null;
+  /**
+   * Short Answer and Number Answer, for the answering Team: every member types
+   * (typing); for a Short Answer the Team then votes among what it typed
+   * (voting), and an answer that doesn't match waits for the teacher (checking).
+   */
+  step?: 'typing' | 'voting' | 'checking';
+  /** Each member's typed answer. */
+  typed?: Vote<string>[];
+  /** Each member's vote, by the typed answer's match key. */
+  picks?: Vote<string>[];
+  /** The Team's answer, once settled. */
+  teamText?: string | null;
+  /** The typed answer the turn's Team got wrong, shown to the Steal. */
+  missedText?: string | null;
+  /** Typed Short Answers the teacher accepted (by match key). */
+  acceptedTyped?: string[];
   /** The attack a right answer earned, once someone answers right. */
   earned: null | { teamId: string; bricks: number; weapon: Weapon };
   targetVotes: Vote<Target>[];
@@ -156,6 +177,14 @@ export type OpenQuestion = {
     targetId: string | null;
     bricks: number;
     destroyed: boolean;
+    /**
+     * An attack is decided at once but takes a few seconds to cross the field on the projector:
+     * false until it lands there (the projector calls landed()), so phones don't tell the outcome
+     * before the big screen shows it. Missing (older saves, a Shield going up, a miss) means landed.
+     */
+    landed?: boolean;
+    /** A knocked Castle's Bricks before the hit. */
+    bricksBefore?: number;
   };
 };
 

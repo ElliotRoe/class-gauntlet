@@ -1,4 +1,5 @@
 import { withShuffledChoices } from './choices';
+import { answerText, cleanTyped, groupTyped, isRight, isTyped, missesToReview, parseNumber, typedKey, type Response } from './answers';
 import { momentumWindowMs, scoreNoDevicesReveal, scoreReveal, scoreSkippedLast } from './scoring';
 import {
   DEFAULT_SETTINGS,
@@ -26,6 +27,11 @@ import {
  * class the question (showToClass), the class votes by hand, and the teacher
  * taps the Class Majority. The Champion answers by tapping the screen. The
  * Class is one entry in the standings.
+ *
+ * The class sees each question after a Countdown (with no student devices,
+ * once the teacher shows it to them). A Short Answer or Number Answer is
+ * typed, by each classmate and by the Champion; when a typed Short Answer
+ * missed, the reveal waits while the teacher checks the misses (review).
  */
 
 export type Result = { ok: true } | { ok: false; message: string };
@@ -33,6 +39,8 @@ const ok: Result = { ok: true };
 const no = (message: string): Result => ({ ok: false, message });
 
 export const MAX_PLAYERS = 40;
+/** How long the Countdown before a question lasts: "Next question in 3… 2… 1". */
+export const COUNTDOWN_MS = 3000;
 /** The Class's entry in a Champion game with no student devices: it wins the pots the Champions lose. */
 export const CLASS_ID = 'the-class';
 export const NICKNAME_MAX = 24;
@@ -371,6 +379,8 @@ export class Engine {
       active: null,
       reveal: null,
       result: null,
+      // With student devices the projector's Spotlight sweeps first; see spotlightLanded.
+      ...(s.noDevices ? {} : { searching: true }),
     };
     s.pendingNextOneId = null;
     s.phase = 'BETWEEN';
@@ -389,6 +399,14 @@ export class Engine {
     return s.order[s.deckPos++];
   }
 
+  /** The projector's Spotlight has landed on the Champion: phones may now say who it is. */
+  spotlightLanded(): Result {
+    const game = this.session.game;
+    if (!game?.searching) return ok;
+    delete game.searching;
+    return this.changed();
+  }
+
   /** Opens the next question to everyone except The One. */
   openQuestion(): Result {
     const s = this.session;
@@ -400,17 +418,18 @@ export class Engine {
     const position = game.deck[game.offset];
     const dealt = position === undefined ? undefined : s.questions[position];
     if (!dealt) return no('No question is ready.');
-    const question = s.settings.shuffleAnswers ? withShuffledChoices(dealt, this.clock.random) : dealt;
+    const question = s.settings.shuffleAnswers && !isTyped(dealt) ? withShuffledChoices(dealt, this.clock.random) : dealt;
     const now = this.clock.now();
     const eligible = s.players.filter((p) => p.role !== 'one' && p.connected).map((p) => p.id);
+    // The class's clock starts when the Countdown ends; with no student devices, once the class sees the question.
+    const opens = now + COUNTDOWN_MS;
     game.active = {
       id: randomId(this.clock.random),
       index: game.offset + 1,
       question,
-      startedAt: now,
-      // With no student devices the clock starts once the class sees the question.
-      deadline: s.noDevices || s.settings.noTimeLimit ? null : now + s.settings.timerSeconds * 1000,
-      ...(s.noDevices ? { classShown: false } : {}),
+      startedAt: s.noDevices ? now : opens,
+      deadline: s.noDevices || s.settings.noTimeLimit ? null : opens + s.settings.timerSeconds * 1000,
+      ...(s.noDevices ? { classShown: false } : eligible.length ? { countdownUntil: opens } : {}),
       pausedRemainingMs: null,
       pausedAt: null,
       eligible,
@@ -422,24 +441,68 @@ export class Engine {
       helpResult: null,
     };
     game.reveal = null;
+    delete game.searching;
     s.phase = 'PHASE_A';
     if (eligible.length === 0 && !s.noDevices) s.phase = 'PHASE_A_LOCKED';
     return this.changed();
   }
 
-  answer(playerId: string, attemptId: string, choice: number): Result {
+  /** Whether the Countdown before the class sees the open question is still running. */
+  get counting(): boolean {
+    const active = this.session.game?.active;
+    return this.session.phase === 'PHASE_A' && active?.countdownUntil != null && this.clock.now() < active.countdownUntil;
+  }
+
+  /** Skips the rest of the Countdown: the class sees the question now, and its clock starts. */
+  skipCountdown(): Result {
+    const s = this.session;
+    const active = s.game?.active;
+    if (s.phase !== 'PHASE_A' || active?.countdownUntil == null) return no('No Countdown is running.');
+    const now = this.clock.now();
+    const early = Math.max(0, active.countdownUntil - now);
+    active.countdownUntil = null;
+    active.startedAt = now;
+    if (active.deadline !== null) active.deadline -= early;
+    if (active.pausedRemainingMs !== null) active.pausedRemainingMs = Math.max(0, active.pausedRemainingMs - early);
+    return this.changed();
+  }
+
+  /**
+   * Reads an answer for the open question: a choice for Multiple Choice, typed
+   * words for the other Answer Kinds. A message when it can't be used.
+   */
+  private response(question: Question, choice: number, typed: unknown): { ok: true; choice: number; text?: string } | { ok: false; message: string } {
+    if (isTyped(question)) {
+      const text = cleanTyped(typed);
+      if (!text) return { ok: false, message: 'Type an answer.' };
+      if (question.kind === 'number' && typedKey(question, text) === null) return { ok: false, message: 'That isn’t a number.' };
+      return { ok: true, choice: -1, text };
+    }
+    if (!Number.isInteger(choice) || choice < 0 || choice >= question.choices.length)
+      return { ok: false, message: 'Choose one of the answers shown.' };
+    return { ok: true, choice };
+  }
+
+  /** A classmate's answer. It can change until the answers lock. */
+  answer(playerId: string, attemptId: string, choice: number, typed?: string): Result {
     const s = this.session;
     const active = s.game?.active;
     if (!active || s.phase !== 'PHASE_A' || s.paused) return no('Answers are closed.');
     if (active.id !== attemptId) return no('That question has already closed.');
+    if (this.counting) return no('Wait for the question.');
     if (!active.eligible.includes(playerId)) return no('You’ll jump in on the next question.');
-    if (!Number.isInteger(choice) || choice < 0 || choice >= active.question.choices.length)
-      return no('Choose one of the answers shown.');
+    const read = this.response(active.question, choice, typed);
+    if (!read.ok) return read;
     if (active.deadline !== null && this.clock.now() >= active.deadline) return no('Time is up.');
-    if (active.answers.some((a) => a.playerId === playerId)) return no('Your answer is already locked.');
-    active.answers.push({ playerId, choice, ms: this.clock.now() - active.startedAt });
+    active.answers = active.answers.filter((a) => a.playerId !== playerId);
+    active.answers.push({ playerId, choice: read.choice, ms: this.clock.now() - active.startedAt, ...(read.text !== undefined ? { text: read.text } : {}) });
     if (active.answers.length >= active.eligible.length) this.lock();
     return this.changed();
+  }
+
+  /** Whether a classmate's answer (or the Champion's) is right, counting the typed answers the teacher accepted. */
+  private right(active: Attempt, response: Response | undefined): boolean {
+    return isRight(active.question, response, active.acceptedTyped ?? []);
   }
 
   /** With no student devices: the Champion has looked away, so the class may see the question. */
@@ -447,11 +510,12 @@ export class Engine {
     const s = this.session;
     const active = s.game?.active;
     if (!s.noDevices || !active || s.phase !== 'PHASE_A' || active.classShown) return no('The class can already see the question.');
-    const now = this.clock.now();
+    const opens = this.clock.now() + COUNTDOWN_MS;
     active.classShown = true;
-    active.startedAt = now;
+    active.countdownUntil = opens;
+    active.startedAt = opens;
     const limitMs = s.settings.noTimeLimit ? null : s.settings.timerSeconds * 1000;
-    active.deadline = s.paused || limitMs === null ? null : now + limitMs;
+    active.deadline = s.paused || limitMs === null ? null : opens + limitMs;
     active.pausedRemainingMs = s.paused ? limitMs : null;
     return this.changed();
   }
@@ -462,9 +526,42 @@ export class Engine {
     const active = s.game?.active;
     if (!s.noDevices) return no('The class answers on their devices.');
     if (!active || s.phase !== 'PHASE_A' || !active.classShown) return no('The class isn’t answering right now.');
+    if (isTyped(active.question)) return no('Enter the class’s answer.');
     if (!Number.isInteger(choice) || choice < 0 || choice >= active.question.choices.length) return no('Pick an answer.');
     active.classMajority = choice;
     return this.lock();
+  }
+
+  /**
+   * With no student devices, a Short Answer or Number Answer: the teacher's
+   * Right or Wrong on the class's spoken Short Answer, or the number most of
+   * the class gave.
+   */
+  classAnswerTyped(input: { right?: boolean; text?: string }): Result {
+    const s = this.session;
+    const active = s.game?.active;
+    if (!s.noDevices) return no('The class answers on their devices.');
+    if (!active || s.phase !== 'PHASE_A' || !active.classShown) return no('The class isn’t answering right now.');
+    const q = active.question;
+    if (q.kind === 'short') {
+      if (typeof input.right !== 'boolean') return no('Mark the class’s answer right or wrong.');
+      active.classMajorityRight = input.right;
+    } else if (q.kind === 'number') {
+      const text = cleanTyped(input.text);
+      if (parseNumber(text) === null) return no('Type the number most of the class gave.');
+      active.classMajorityText = text;
+    } else return no('Pick an answer.');
+    active.classMajority = -1;
+    return this.lock();
+  }
+
+  /** No student devices: whether the Class Majority was right; null when the teacher skipped it. */
+  private classMajorityRight(active: Attempt): boolean | null {
+    if (active.classMajority == null) return null;
+    const q = active.question;
+    if (q.kind === 'short') return active.classMajorityRight ?? null;
+    if (q.kind === 'number') return this.right(active, { text: active.classMajorityText });
+    return active.classMajority === q.correct;
   }
 
   /** Locks the class's answers early (or when the timer runs out). With no student devices, skips the class's vote. */
@@ -474,6 +571,7 @@ export class Engine {
     if (!active || s.phase !== 'PHASE_A') return no('Answers are not open.');
     if (s.noDevices) active.classMajority ??= null;
     active.deadline = null;
+    active.countdownUntil = null;
     active.pausedRemainingMs = null;
     active.pausedAt = null;
     s.paused = false;
@@ -514,6 +612,12 @@ export class Engine {
   /** Call often; locks Phase A when its timer runs out. Returns true if anything changed. With no student devices the timer is only a guide. */
   tick(): boolean {
     const s = this.session;
+    const counted = s.game?.active;
+    if (s.phase === 'PHASE_A' && counted?.countdownUntil != null && this.clock.now() >= counted.countdownUntil) {
+      counted.countdownUntil = null;
+      this.changed();
+      return true;
+    }
     if (s.noDevices) return false;
     const rescue = s.game?.rescue;
     if (s.phase === 'RESCUE' && rescue?.deadline != null && this.clock.now() >= rescue.deadline) {
@@ -550,19 +654,30 @@ export class Engine {
     return { ok: true, active };
   }
 
-  /** Poll the Class: The One picks an answer and sees how many classmates chose it. With no student devices, it shows the Class Majority. */
+  /** Ask the Class: The One picks an answer and sees how many classmates chose it. With no student devices, it shows the Class Majority. */
   helpPoll(playerId: string, choice: number): Result {
     const check = this.helpCheck(playerId, 'poll');
     if (!check.ok) return check;
     const { active } = check;
+    const q = active.question;
     if (this.session.noDevices) {
       if (active.classMajority == null) return no('The class didn’t vote on this one. Try another lifeline!');
+      if (q.kind === 'short') return no('The class said its answer out loud, so a poll can’t help here. Try another lifeline!');
       active.helpUsed = 'poll';
-      active.helpResult = { type: 'majority', choice: active.classMajority };
+      active.helpResult = { type: 'majority', choice: active.classMajority, ...(q.kind === 'number' ? { text: active.classMajorityText ?? '' } : {}) };
       this.session.game!.helpsUsed.poll = true;
       return this.changed();
     }
-    if (!Number.isInteger(choice) || choice < 0 || choice >= active.question.choices.length)
+    if (isTyped(q)) {
+      // A typed answer can't be picked from a list: the poll shows what most of the class typed.
+      const [top] = groupTyped(q, active.answers.map((a) => ({ text: a.text, at: a.ms })));
+      if (!top) return no('Nobody in the class answered this one.');
+      active.helpUsed = 'poll';
+      active.helpResult = { type: 'poll', choice: -1, count: top.count, total: active.answers.length, text: top.text };
+      this.session.game!.helpsUsed.poll = true;
+      return this.changed();
+    }
+    if (!Number.isInteger(choice) || choice < 0 || choice >= q.choices.length)
       return no('Choose one of the answers shown.');
     active.helpUsed = 'poll';
     active.helpResult = {
@@ -587,8 +702,8 @@ export class Engine {
       return this.changed();
     }
     const here = active.answers.filter((a) => this.player(a.playerId)?.connected);
-    const right = here.filter((a) => a.choice === active.question.correct);
-    const wrong = here.filter((a) => a.choice !== active.question.correct);
+    const right = here.filter((a) => this.right(active, a));
+    const wrong = here.filter((a) => !this.right(active, a));
     if (right.length === 0 || wrong.length === 0)
       return no('Ask Two needs classmates with different answers this time. Try another lifeline!');
     const pick = <T>(list: T[]) => list[Math.floor(this.clock.random() * list.length)];
@@ -602,7 +717,12 @@ export class Engine {
     active.helpUsed = 'ask';
     active.helpResult = {
       type: 'ask',
-      speakers: chosen.map((a) => ({ playerId: a.playerId, nickname: this.player(a.playerId)?.nickname ?? 'Classmate', choice: a.choice })),
+      speakers: chosen.map((a) => ({
+        playerId: a.playerId,
+        nickname: this.player(a.playerId)?.nickname ?? 'Classmate',
+        choice: a.choice,
+        ...(a.text !== undefined ? { text: a.text } : {}),
+      })),
       bonusEach: bonus,
     };
     this.session.game!.helpsUsed.ask = true;
@@ -614,14 +734,27 @@ export class Engine {
     const check = this.helpCheck(playerId, 'trust');
     if (!check.ok) return check;
     const { active } = check;
+    const q = active.question;
     if (this.session.noDevices) {
       if (active.classMajority == null) return no('The class didn’t vote on this one. Try another lifeline!');
       active.helpUsed = 'trust';
-      active.helpResult = { type: 'trust', choice: active.classMajority, counts: [] };
+      active.helpResult = { type: 'trust', choice: active.classMajority, counts: [], ...(q.kind === 'number' ? { text: active.classMajorityText ?? '' } : {}) };
       this.session.game!.helpsUsed.trust = true;
-      return this.lockOne(active, active.classMajority);
+      if (q.kind === 'short') return this.lockOne(active, { choice: -1, judged: active.classMajorityRight ?? false });
+      if (q.kind === 'number') return this.lockOne(active, { choice: -1, text: active.classMajorityText ?? '' });
+      return this.lockOne(active, { choice: active.classMajority });
     }
     if (active.answers.length === 0) return no('Nobody in the class answered this one.');
+    if (isTyped(q)) {
+      const groups = groupTyped(q, active.answers.map((a) => ({ text: a.text, at: a.ms })));
+      if (!groups.length) return no('Nobody in the class answered this one.');
+      const tied = groups.filter((g) => g.count === groups[0].count);
+      const pick = tied[Math.floor(this.clock.random() * tied.length)];
+      active.helpUsed = 'trust';
+      active.helpResult = { type: 'trust', choice: -1, counts: [], text: pick.text };
+      this.session.game!.helpsUsed.trust = true;
+      return this.lockOne(active, { choice: -1, text: pick.text });
+    }
     const counts = active.question.choices.map((_, i) => active.answers.filter((a) => a.choice === i).length);
     const top = Math.max(...counts);
     const tied = counts.flatMap((count, i) => (count === top ? [i] : []));
@@ -629,36 +762,76 @@ export class Engine {
     active.helpUsed = 'trust';
     active.helpResult = { type: 'trust', choice, counts };
     this.session.game!.helpsUsed.trust = true;
-    return this.lockOne(active, choice);
+    return this.lockOne(active, { choice });
   }
 
-  oneAnswer(playerId: string, attemptId: string, choice: number): Result {
+  oneAnswer(playerId: string, attemptId: string, choice: number, typed?: string): Result {
     const s = this.session;
     const active = s.game?.active;
     if (!active || s.phase !== 'PHASE_B' || s.paused) return no('It isn’t your turn to answer.');
     if (s.game!.oneId !== playerId) return no('Only The One answers now.');
     if (active.id !== attemptId) return no('That question has already closed.');
-    if (!Number.isInteger(choice) || choice < 0 || choice >= active.question.choices.length)
-      return no('Choose one of the answers shown.');
-    return this.lockOne(active, choice);
+    const read = this.response(active.question, choice, typed);
+    if (!read.ok) return read;
+    return this.lockOne(active, read);
   }
 
-  /** When The One's device is gone, the teacher can enter their spoken answer. */
-  answerForOne(choice: number): Result {
+  /**
+   * The teacher enters the Champion's spoken answer: with no student devices,
+   * or when their device is gone. A choice for Multiple Choice, the number for
+   * a Number Answer, and Right or Wrong (`judged`) for a Short Answer.
+   */
+  answerForOne(choice: number, input: { text?: string; judged?: boolean } = {}): Result {
     const s = this.session;
     const active = s.game?.active;
     if (!active || s.phase !== 'PHASE_B') return no('The One isn’t answering right now.');
-    if (!Number.isInteger(choice) || choice < 0 || choice >= active.question.choices.length) return no('Pick an answer.');
+    let locked: { choice: number; text?: string; judged?: boolean };
+    if (active.question.kind === 'short') {
+      if (typeof input.judged !== 'boolean') return no('Mark the answer right or wrong.');
+      locked = { choice: -1, judged: input.judged };
+    } else {
+      const read = this.response(active.question, choice, input.text);
+      if (!read.ok) return read;
+      locked = read;
+    }
     s.paused = false;
     this.pauseReason = null;
-    return this.lockOne(active, choice);
+    return this.lockOne(active, locked);
   }
 
-  private lockOne(active: Attempt, choice: number): Result {
-    active.oneAnswer = choice;
+  private lockOne(active: Attempt, answer: { choice: number; text?: string; judged?: boolean }): Result {
+    active.oneAnswer = answer.choice;
+    if (answer.text !== undefined) active.oneText = answer.text;
+    if (answer.judged !== undefined) active.oneJudged = answer.judged;
     active.oneMs = this.clock.now() - (active.phaseBStartedAt ?? this.clock.now());
     this.session.phase = 'ONE_LOCKED';
     return this.changed();
+  }
+
+  /** Whether the Champion's locked answer is right. */
+  private oneRight(active: Attempt): boolean {
+    if (active.oneJudged != null) return active.oneJudged;
+    return this.right(active, { choice: active.oneAnswer, text: active.oneText });
+  }
+
+  /** The typed Short Answers on the open question that missed, the Champion's among them, grouped with counts. */
+  misses() {
+    const active = this.session.game?.active;
+    if (!active || this.session.noDevices) return [];
+    const typed = active.answers.map((a) => ({ text: a.text, at: a.ms }));
+    if (active.oneText != null) typed.push({ text: active.oneText, at: Number.MAX_SAFE_INTEGER });
+    return missesToReview(active.question, typed);
+  }
+
+  /** The teacher has checked the misses: the ones they accept (by key) count as right, and the answer is revealed. */
+  review(accept: string[]): Result {
+    const s = this.session;
+    const active = s.game?.active;
+    if (!active?.checking || s.phase !== 'ONE_LOCKED') return no('There are no answers to check.');
+    const keys = new Set(this.misses().map((m) => m.key));
+    active.acceptedTyped = accept.filter((key) => keys.has(key));
+    active.checking = false;
+    return this.reveal();
   }
 
   /** Shows the right answer, scores everyone, and decides whether the game is over. */
@@ -667,11 +840,21 @@ export class Engine {
     const game = s.game;
     const active = game?.active;
     if (!game || !active || s.phase !== 'ONE_LOCKED' || active.oneAnswer === null) return no('The One hasn’t locked an answer yet.');
+    if (active.checking) return no('Check the typed answers first.');
+    // Typed Short Answers that missed wait for the teacher, once.
+    if (active.acceptedTyped === undefined && this.misses().length) {
+      active.checking = true;
+      return this.changed();
+    }
     const correct = active.question.correct;
-    const oneCorrect = active.oneAnswer === correct;
+    const oneCorrect = this.oneRight(active);
+    // The scoring rules compare choices, so every answer goes to them as right (1) or wrong (0).
+    const RIGHT = 1;
+    const marks = new Map(active.answers.map((a) => [a.playerId, this.right(active, a) ? RIGHT : 0]));
+    const majority = this.classMajorityRight(active);
     const shared = {
       players: s.players.map((p) => ({ id: p.id, role: p.role, points: p.points, streak: p.streak })),
-      correct,
+      correct: RIGHT,
       oneId: game.oneId,
       oneCorrect,
       strikes: game.strikes,
@@ -681,8 +864,8 @@ export class Engine {
       settings: s.settings,
     };
     const scored = s.noDevices
-      ? scoreNoDevicesReveal({ ...shared, classId: CLASS_ID, classMajority: active.classMajority ?? null })
-      : scoreReveal({ ...shared, eligible: active.eligible, answers: new Map(active.answers.map((a) => [a.playerId, a.choice])) });
+      ? scoreNoDevicesReveal({ ...shared, classId: CLASS_ID, classMajority: majority === null ? null : majority ? RIGHT : 0 })
+      : scoreReveal({ ...shared, eligible: active.eligible, answers: marks });
 
     // On a Roll: fast, unaided right answers fill a meter that restores one strike, once per game.
     let strikes = scored.strikes;
@@ -691,8 +874,8 @@ export class Engine {
     if (s.settings.momentumEnabled && oneCorrect && active.helpUsed === null && active.oneMs !== null) {
       const roles = new Map(s.players.map((p) => [p.id, p.role]));
       const window = momentumWindowMs(
-        active.answers.map((a) => ({ choice: a.choice, ms: a.ms, role: roles.get(a.playerId) ?? 'crowd' })),
-        correct,
+        active.answers.map((a) => ({ choice: marks.get(a.playerId) ?? 0, ms: a.ms, role: roles.get(a.playerId) ?? 'crowd' })),
+        RIGHT,
         s.settings,
       );
       if (active.oneMs <= window) {
@@ -711,7 +894,7 @@ export class Engine {
     let rescueEarned = false;
     if (!s.noDevices && s.settings.rescueStreak > 0) {
       const theClass = active.eligible.filter((id) => this.player(id)?.role === 'mob');
-      const right = active.answers.filter((a) => a.choice === correct && theClass.includes(a.playerId)).length;
+      const right = active.answers.filter((a) => marks.get(a.playerId) === RIGHT && theClass.includes(a.playerId)).length;
       classRight = theClass.length > 0 && right * 2 > theClass.length;
       game.classStreak = classRight ? (game.classStreak ?? 0) + 1 : 0;
       if (classRight && game.classStreak % s.settings.rescueStreak === 0) {
@@ -734,6 +917,7 @@ export class Engine {
     game.reveal = {
       correct,
       oneAnswer: active.oneAnswer,
+      ...(isTyped(active.question) ? { answerText: answerText(active.question), oneText: active.oneText ?? null } : {}),
       oneCorrect,
       counts: active.question.choices.map((_, i) => active.answers.filter((a) => a.choice === i).length),
       demoted: scored.demoted,
@@ -756,6 +940,7 @@ export class Engine {
   next(): Result {
     const s = this.session;
     if (s.phase === 'BETWEEN') return this.openQuestion();
+    if (this.counting) return this.skipCountdown();
     if (s.phase === 'RESCUE') {
       if (s.game?.rescue?.rescuedId === null) return no('The Class is still voting.');
       if (s.game) s.game.rescue = null;
@@ -837,6 +1022,7 @@ export class Engine {
     const active = s.game?.active;
     if (!active || (s.phase !== 'PHASE_A' && s.phase !== 'PHASE_B')) return no('You can pause while a question is open.');
     if (s.paused) return ok;
+    if (this.counting) this.skipCountdown();
     const now = this.clock.now();
     if (s.phase === 'PHASE_A' && active.deadline !== null) {
       active.pausedRemainingMs = Math.max(0, active.deadline - now);

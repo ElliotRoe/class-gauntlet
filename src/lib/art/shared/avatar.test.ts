@@ -23,6 +23,6 @@ describe('avatars', () => {
   it('gives a class of 40 mostly different faces', () => {
     const faces = new Set(NAMES.map((n) => JSON.stringify(avatarPixels(n))));
     expect(faces.size).toBeGreaterThanOrEqual(38);
-    expect(new Set(NAMES.map((n) => avatarLook(n).hairStyle)).size).toBeGreaterThan(5);
+    expect(new Set(NAMES.map((n) => avatarLook(n).ramp.join())).size).toBeGreaterThan(5);
   });
 });

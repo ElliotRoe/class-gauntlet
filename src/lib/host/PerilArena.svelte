@@ -18,6 +18,11 @@
   import { spacedCode } from '../protocol';
   import BoardBuilder from '../setup/BoardBuilder.svelte';
   import PerilRulesDialog from './PerilRulesDialog.svelte';
+  import ActionBar from './ActionBar.svelte';
+  import ReviewMisses from './ReviewMisses.svelte';
+  import TypedReveal from './TypedReveal.svelte';
+  import TeacherEntry from './TeacherEntry.svelte';
+  import { answerText, matchKey } from '../game/answers';
 
   const v = $derived(host.perilView!);
   const s = $derived(host.peril!);
@@ -142,7 +147,7 @@
 
       {#if v.phase === 'WAGERING' && v.noDevices}
         <div class="trove-chest"><TroveChest scale={3} /></div>
-        <h1 class="prompt">Treasure Trove!</h1>
+        <h1 class="prompt trove-title">Treasure Trove!</h1>
         <p class="status"><strong>{open.answering}</strong>, how much will you wager? (up to {maxWager})</p>
         <div class="team-picks">
           {#each wagers as amount (amount)}
@@ -155,13 +160,21 @@
         </form>
       {:else if v.phase === 'WAGERING'}
         <div class="trove-chest"><TroveChest scale={3} /></div>
-        <h1 class="prompt">Treasure Trove!</h1>
+        <h1 class="prompt trove-title">Treasure Trove!</h1>
         <p class="status">
           {open.answering}
           {v.solo ? 'is' : 'are'} setting a wager… {v.solo ? '' : `${open.wagered}/${open.voters}`}
         </p>
+      {:else if open.checking && open.checkingText}
+        <h1 class="prompt small"><Rich rich={open.rich?.prompt} text={open.prompt ?? ''} /></h1>
+        <ReviewMisses
+          misses={[{ key: matchKey(open.checkingText), text: open.checkingText, count: 1, right: false, first: 0 }]}
+          accepted={s.open ? answerText(s.board[s.open.column].tiles[s.open.row].question) : ''}
+          oncontinue={(keys) => host.runPeril((e) => e.review(keys))}
+        />
       {:else}
-        <h1 class="prompt"><Rich rich={open.rich?.prompt} text={open.prompt ?? ''} /></h1>
+        <h1 class="prompt" class:long={(open.prompt ?? '').length > 200}><Rich rich={open.rich?.prompt} text={open.prompt ?? ''} /></h1>
+        {#if open.kind && open.answerText}<TypedReveal answer={open.answerText} />{/if}
         <div class="choices" class:three={open.choices?.length === 3}>
           {#each open.choices ?? [] as text, i (i)}
             <AnswerBlock
@@ -186,7 +199,10 @@
             <strong>Buzz now!</strong> Who was first?
           {:else if v.phase === 'ANSWERING' && v.noDevices}
             {#if open.wager !== null}<strong>{open.answering}</strong> wagered {open.wager}.{/if}
-            <strong>{open.answering}</strong>, what’s your answer? Tap the one they say.
+            <strong>{open.answering}</strong>, what’s your answer? {open.kind === 'short' ? 'Mark it right or wrong.' : open.kind === 'number' ? 'Type the number they say.' : 'Tap the one they say.'}
+          {:else if v.phase === 'ANSWERING' && open.kind}
+            {#if open.wager !== null}<strong>{open.answering}</strong> wagered {open.wager}.{/if}
+            <strong>{open.buzzer ?? open.answering}</strong> is typing the answer{v.solo ? '' : ` for ${open.answering}`}…
           {:else if v.phase === 'BUZZING'}
             <strong>Buzz now!</strong>{#if open.lockedOut.length}&nbsp;· Out: {open.lockedOut.join(
                 ', ',
@@ -199,11 +215,11 @@
               {open.buzzer ? `(${open.buzzer} buzzed)` : ''} are voting · {open.voted}/{open.voters}{/if}
           {:else if v.phase === 'REVEAL'}
             {#if open.result?.correct}
-              <strong>{open.result.name}</strong> got it: +{open.result.points}
+              <strong>{open.result.name}</strong> got it{#if open.result.text}&nbsp;with “{open.result.text}”{/if}: +{open.result.points}
             {:else if open.result?.name}
-              The answer was {letters[open.correct ?? 0]}. {open.result.name}: {open.result.points}
+              {#if !open.kind}The answer was {letters[open.correct ?? 0]}.{/if} {open.result.name}{#if open.result.text}&nbsp;said “{open.result.text}”{/if}: {open.result.points}
             {:else}
-              Nobody buzzed. The answer was {letters[open.correct ?? 0]}.
+              Nobody buzzed.{#if !open.kind}&nbsp;The answer was {letters[open.correct ?? 0]}.{/if}
             {/if}
           {/if}
         </p>
@@ -212,27 +228,32 @@
           </p>{/if}
       {/if}
 
-      {#if v.phase === 'BUZZING' && v.noDevices}
-        <div class="team-picks">
-          {#each v.teams as team, i (team.id)}
-            <button class="pick" disabled={!!s.open?.lockedOut.includes(team.id)} onclick={() => host.runPeril((e) => e.buzzFor(team.id))}>
-              <small>{i + 1}</small> {team.name}
-            </button>
-          {/each}
-        </div>
-        {#if open.lockedOut.length}<p class="explanation">Out: {open.lockedOut.join(', ')}</p>{/if}
-      {/if}
-
-      <div class="actions">
+      {#if v.phase === 'BUZZING' && v.noDevices && open.lockedOut.length}<p class="explanation">Out: {open.lockedOut.join(', ')}</p>{/if}
+    </section>
+    {#if v.phase === 'READING' || v.phase === 'REVEAL' || (v.phase === 'BUZZING' && v.noDevices) || (v.phase === 'ANSWERING' && v.noDevices && open.kind)}
+      <ActionBar>
         {#if v.phase === 'READING'}
-          <button class="go" onclick={() => host.runPeril((e) => e.armBuzzers())}
-            >Arm buzzers</button
-          >
+          <button class="go" onclick={() => host.runPeril((e) => e.armBuzzers())}>Arm buzzers</button>
         {:else if v.phase === 'REVEAL'}
           <button class="go" onclick={() => host.runPeril((e) => e.next())}>Next ▸</button>
+        {:else if v.phase === 'BUZZING'}
+          <div class="team-picks" role="group" aria-label="Who buzzed first?">
+            {#each v.teams as team, i (team.id)}
+              <button class="pick" disabled={!!s.open?.lockedOut.includes(team.id)} onclick={() => host.runPeril((e) => e.buzzFor(team.id))}>
+                <small>{i + 1}</small> {team.name}
+              </button>
+            {/each}
+          </div>
+        {:else if open.kind}
+          <TeacherEntry
+            kind={open.kind}
+            who={open.answering ?? 'They'}
+            onjudge={(judged) => host.runPeril((e) => e.answerForTyped({ judged }))}
+            onnumber={(text) => host.runPeril((e) => e.answerForTyped({ text }))}
+          />
         {/if}
-      </div>
-    </section>
+      </ActionBar>
+    {/if}
   {:else if v.phase === 'FINAL' || v.phase === 'ENDED'}
     <h1 class="big-title">
       {v.phase === 'ENDED' ? 'Champions of the realm' : 'The board is cleared'}
@@ -421,14 +442,27 @@
   .trove .worth {
     color: #ffd76a;
   }
+  /* The chest, its title and the Wager status share one centre line. */
   .trove-chest {
     display: flex;
+    justify-content: center;
+  }
+  .trove-title {
+    text-align: center;
+  }
+  .prompt.small {
+    font-size: clamp(1.3rem, 2.6vw, 2rem);
+    text-align: center;
   }
   .prompt {
-    --picture-max: 38vh;
+    --picture-max: 32vh;
     font-family: var(--serif);
     font-size: clamp(1.8rem, 4vw, 3.2rem);
     line-height: 1.2;
+  }
+  /* A long question in smaller type, so its picture shows above the action bar too. */
+  .prompt.long {
+    font-size: clamp(1.2rem, 2.2vw, 1.9rem);
   }
   .choices {
     display: grid;
@@ -487,6 +521,8 @@
     padding: 0.5rem 0.75rem;
     border-radius: 12px;
     border: none;
+    background: var(--paper);
+    color: var(--ink);
   }
   .actions {
     display: flex;

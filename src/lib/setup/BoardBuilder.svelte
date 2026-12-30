@@ -4,6 +4,7 @@
   // Column's title, or click a Tile and then a question. Clicking a filled
   // Tile shows its question, to swap or take off.
   import Rich from '../rich/Rich.svelte';
+  import { answerText, KIND_LABEL } from '../game/answers';
   import {
     addColumn,
     clearTile,
@@ -139,9 +140,13 @@
       <div class="card" role="dialog" aria-label="Tile question">
         <p class="where">{titleOf(shown.column)} · {(shown.row + 1) * 100}</p>
         <div class="prompt"><Rich rich={shownQuestion.rich?.prompt} text={shownQuestion.prompt} /></div>
-        <ol type="A">
-          {#each shownQuestion.choices as choice, i (i)}<li class:correct={i === shownQuestion.correct}><Rich rich={shownQuestion.rich?.choices[i]} text={choice} /></li>{/each}
-        </ol>
+        {#if shownQuestion.kind}
+          <p class="typed"><span class="kind">{KIND_LABEL[shownQuestion.kind]}</span> <span class="correct">{answerText(shownQuestion)}</span></p>
+        {:else}
+          <ol type="A">
+            {#each shownQuestion.choices as choice, i (i)}<li class:correct={i === shownQuestion.correct}><Rich rich={shownQuestion.rich?.choices[i]} text={choice} /></li>{/each}
+          </ol>
+        {/if}
         <div class="actions">
           <button class="btn-ghost" onclick={() => ((selected = shown), (shown = null))}>Swap question</button>
           <button class="btn-quiet danger" onclick={() => { draft = clearTile(draft, shown!.column, shown!.row); shown = null; }}>Take off the board</button>
@@ -333,9 +338,18 @@
   .card ol {
     padding-left: 1.4rem;
   }
-  li.correct {
+  li.correct,
+  .typed .correct {
     color: var(--good);
     font-weight: 800;
+  }
+  .typed .kind {
+    padding: 0 0.45rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
   }
   .actions {
     display: flex;

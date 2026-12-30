@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Poll the Class (a tally), Ask Two (two speech bubbles), Go with the Class (a banner):
+  // Ask the Class (a tally), Ask Two (two speech bubbles), Go with the Class (a banner):
   // 12×12 pixel sprites at a whole-pixel scale (2× at the usual 20–24 px), centred in a `size` px box.
   import Sprite from '../art/Sprite.svelte';
   import { deviceRatio, snapScale } from '../art/shared/pixel.svelte';

@@ -60,7 +60,11 @@
     host.close();
   });
 
-  const phoneView = $derived(host.peril && phoneId ? buildPerilView(host.peril, { now: Date.now(), viewerId: phoneId }) : null);
+  // Rebuilt as time passes, as a real phone's clock ticks on its own.
+  let now = $state(Date.now());
+  const ticker = setInterval(() => (now = Date.now()), 200);
+  onDestroy(() => clearInterval(ticker));
+  const phoneView = $derived(host.peril && phoneId ? (host.perilView, buildPerilView(host.peril, { now, viewerId: phoneId })) : null);
   const seconds = $derived(phoneView?.open?.remainingMs != null ? Math.ceil(phoneView.open.remainingMs / 1000) : null);
 </script>
 

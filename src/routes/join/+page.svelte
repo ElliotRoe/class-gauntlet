@@ -9,6 +9,8 @@
   import ClassicPhone from '#lib/components/ClassicPhone.svelte';
   import PerilPhone from '#lib/components/PerilPhone.svelte';
   import Shape from '#lib/components/Shape.svelte';
+  import TypedAnswer from '#lib/components/TypedAnswer.svelte';
+  import PhoneCountdown from '#lib/components/PhoneCountdown.svelte';
   import Sprite from '#lib/art/Sprite.svelte';
   import { Dices } from '@lucide/svelte';
   import { NICKNAME_MAX } from '#lib/game/engine.ts';
@@ -55,9 +57,20 @@
   const iAmOne = $derived(me?.role === 'one');
   const one = $derived(view?.game?.one.nickname ?? 'The champion');
   const letter = (i: number | null | undefined) => (i == null ? '' : String.fromCharCode(65 + i));
+  /** The right answer in words, once revealed: what was typed for, or the right choice's letter and words. */
+  const rightWords = $derived.by(() => {
+    const reveal = q?.reveal;
+    if (!reveal) return '';
+    if (reveal.answerText) return reveal.answerText;
+    const choice = q?.choices?.[reveal.correct];
+    return choice ? `${letter(reveal.correct)}: ${choice}` : letter(reveal.correct);
+  });
   const tincture = (i: number | null | undefined) => ['var(--gules)', 'var(--azure)', 'var(--or)', 'var(--vert)'][i ?? 0];
 
-  const answering = $derived(phase === 'PHASE_A' && !view?.paused && !!me?.eligible && !iAmOne && me?.myAnswer === null);
+  // An answer can change until the answers lock.
+  const answering = $derived(phase === 'PHASE_A' && !view?.paused && !!me?.eligible && !iAmOne && q?.countdownMs === null);
+  /** What a classmate (or the Champion) gave, in words: the letter, or what they typed. */
+  const said = (choice: number | null | undefined, text: string | null | undefined) => (text ? `“${text}”` : letter(choice));
   const oneAnswering = $derived(phase === 'PHASE_B' && !view?.paused && iAmOne && q?.oneAnswer === null);
   const helps = $derived(view?.game?.helpsAvailable);
   const canPower = $derived(oneAnswering && !q?.helpUsed && !!helps && (helps.poll || helps.ask || helps.trust));
@@ -80,11 +93,12 @@
     if (!view || !me) return 'night';
     if (phase === 'REVEAL' && q?.reveal) {
       if (iAmOne) return q.reveal.oneCorrect ? 'good' : 'bad';
-      if (me.myAnswer === null) return 'night';
-      return me.myAnswer === q.reveal.correct ? 'good' : 'bad';
+      if (me.myRight === null) return 'night';
+      return me.myRight ? 'good' : 'bad';
     }
-    if ((phase === 'PHASE_A' || phase === 'PHASE_A_LOCKED') && me.myAnswer !== null && !iAmOne) return 'chosen';
-    if (phase === 'ONE_LOCKED' && iAmOne) return 'chosen';
+    // A tapped choice tints the phone its colour; a typed answer (choice −1) has none.
+    if ((phase === 'PHASE_A' || phase === 'PHASE_A_LOCKED') && (me.myAnswer ?? -1) >= 0 && !iAmOne) return 'chosen';
+    if (phase === 'ONE_LOCKED' && iAmOne && (q?.oneAnswer ?? -1) >= 0) return 'chosen';
     return 'night';
   });
 </script>
@@ -190,7 +204,7 @@
       <Avatar name={me.nickname} size={30} />
       <span class="me">{me.nickname}</span>
       {#if me.role === 'crowd'}<span class="tag">Comeback Crew</span>{/if}
-      {#if iAmOne}<span class="tag gold">Champion</span>{/if}
+      {#if iAmOne && !view.game?.searching}<span class="tag gold">Champion</span>{/if}
       <span class="spacer"></span>
       {#if phase === 'PHASE_A' && seconds !== null && !iAmOne}<span class="secs">{seconds}</span>{/if}
       <span class="pts">{me.points}</span>
@@ -209,7 +223,11 @@
         </div>
       {:else if phase === 'BETWEEN'}
         <div class="moment">
-          {#if iAmOne}
+          {#if view.game?.searching}
+            <Gauntlet size={130} />
+            <h1>The spotlight is searching…</h1>
+            <p>Watch the big screen to see who takes up the gauntlet.</p>
+          {:else if iAmOne}
             <Gauntlet size={130} />
             <h1>The spotlight is on you!</h1>
             <p>The class answers first. Then it’s your turn, with lifelines behind <Sprite name="bolt" scale={2} class="inline-sprite" />.</p>
@@ -226,16 +244,31 @@
             <p>Your classmates are answering. Your question is next!</p>
             <p class="count">{q?.answered} / {q?.eligible}</p>
           </div>
+        {:else if phase === 'PHASE_A' && q?.countdownMs !== null && me.eligible}
+          <PhoneCountdown />
+        {:else if answering && q?.kind}
+          <div class="prompt typed"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></div>
+          {#key q.attemptId}
+            <TypedAnswer kind={q.kind} sent={me.myText} onsend={(text) => student.answerTyped(text)} />
+          {/key}
         {:else if answering && q?.choices}
           <div class="prompt"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></div>
           <div class="pad" class:four={q.choices.length === 4}>
             {#each q.choices as text, i (i)}
-              <AnswerBlock index={i} {text} rich={q.rich?.choices[i]} big onclick={() => student.answer(i)} />
+              <AnswerBlock
+                index={i}
+                {text}
+                rich={q.rich?.choices[i]}
+                big
+                state={me.myAnswer === null ? 'idle' : me.myAnswer === i ? 'chosen' : 'faded'}
+                onclick={() => student.answer(i)}
+              />
             {/each}
           </div>
+          {#if me.myAnswer !== null}<p class="changeable">Locked in. Tap another to change it until time’s up.</p>{/if}
         {:else if me.myAnswer !== null}
           <div class="moment">
-            <div class="stamp"><Shape index={me.myAnswer} size={72} /></div>
+            {#if me.myText}<p class="typed-stamp">{me.myText}</p>{:else}<div class="stamp"><Shape index={me.myAnswer} size={72} /></div>{/if}
             <h1>Locked in!</h1>
             <p>{q?.answered} of {q?.eligible} answered</p>
           </div>
@@ -244,8 +277,27 @@
         {:else}
           <div class="moment"><h1>Hang tight</h1><p>You’ll jump in on the next question.</p></div>
         {/if}
+      {:else if phase === 'ONE_LOCKED' && q?.checking}
+        <div class="moment">
+          <h1>Checking answers…</h1>
+          <p>Your teacher is looking over what was typed.</p>
+        </div>
       {:else if phase === 'PHASE_B' || phase === 'ONE_LOCKED'}
-        {#if oneAnswering && q?.choices}
+        {#if oneAnswering && q?.kind}
+          <div class="prompt typed"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></div>
+          {#if q.helpResult}
+            <p class="help-note">
+              {#if q.helpResult.type === 'poll'}
+                <b>Poll:</b> {q.helpResult.count} of {q.helpResult.total} typed “{q.helpResult.text}”.
+              {:else if q.helpResult.type === 'ask'}
+                <b>Ask Two:</b> listen to {q.helpResult.speakers.map((s) => s.nickname).join(' and ')}.
+              {/if}
+            </p>
+          {/if}
+          {#key q.attemptId}
+            <TypedAnswer kind={q.kind} onsend={(text) => student.oneAnswerTyped(text)} hint="Your answer is final once you send it." />
+          {/key}
+        {:else if oneAnswering && q?.choices}
           <div class="prompt"><Rich rich={q.rich?.prompt} text={q.prompt ?? ''} /></div>
           {#if q.helpResult}
             <p class="help-note">
@@ -263,19 +315,19 @@
           </div>
         {:else if iAmOne}
           <div class="moment">
-            <div class="stamp"><Shape index={q?.oneAnswer ?? 0} size={72} /></div>
-            <h1>Final answer: {letter(q?.oneAnswer)}</h1>
+            {#if q?.oneText}<p class="typed-stamp">{q.oneText}</p>{:else}<div class="stamp"><Shape index={q?.oneAnswer ?? 0} size={72} /></div>{/if}
+            <h1>Final answer{q?.oneText ? '' : `: ${letter(q?.oneAnswer)}`}</h1>
             <p>Look at the big screen…</p>
           </div>
         {:else}
           <div class="moment">
             {#if me.isSpeaker}
               <h1 class="shout">Speak up!</h1>
-              <p>Tell {one} out loud why you chose <b>{letter(me.myAnswer)}</b>.</p>
+              <p>Tell {one} out loud why you chose <b>{said(me.myAnswer, me.myText)}</b>.</p>
             {:else}
               <Avatar name={one} size={84} />
               <h1>{phase === 'ONE_LOCKED' ? `${one} has answered…` : `${one} is thinking…`}</h1>
-              <p>{me.myAnswer !== null ? `You said ${letter(me.myAnswer)}.` : 'Watch the big screen.'}</p>
+              <p>{me.myAnswer !== null ? `You said ${said(me.myAnswer, me.myText)}.` : 'Watch the big screen.'}</p>
             {/if}
           </div>
         {/if}
@@ -284,16 +336,18 @@
           {#if iAmOne}
             <h1 class="shout">{q.reveal.oneCorrect ? 'You’re right!' : 'Not this time'}</h1>
             <p>{q.reveal.oneCorrect ? `+${me.delta} points, and the Prize Pot grows.` : 'You lost a chance.'}</p>
+            {#if !q.reveal.oneCorrect || view.game?.result}<p>The answer was {rightWords}.</p>{/if}
           {:else if me.myAnswer === null}
             <h1>No answer</h1>
-            <p>The answer was {letter(q.reveal.correct)}.</p>
-          {:else if me.myAnswer === q.reveal.correct}
+            <p>The answer was {rightWords}.</p>
+          {:else if me.myRight}
             <h1 class="shout">Correct!</h1>
             <p class="plus">+{me.delta}</p>
             {#if me.streak > 1}<p>{me.streak} in a row</p>{/if}
+            {#if view.game?.result}<p>The answer was {rightWords}.</p>{/if}
           {:else}
             <h1 class="shout">Not quite</h1>
-            <p>The answer was {letter(q.reveal.correct)}.</p>
+            <p>The answer was {rightWords}.</p>
           {/if}
           {#if me.demoted}<p class="crew-note">You fall to the Comeback Crew.</p>{/if}
           {#if q.reveal.rescueEarned && !view.game?.result}
@@ -377,7 +431,7 @@
         <button class="link" onclick={() => (polling = false)}>Back</button>
       {:else}
         {#each ['poll', 'ask', 'trust'] as const as h (h)}
-          <button class="life" disabled={!helps[h]} onclick={() => (h === 'poll' ? (polling = true) : useHelp(h))}>
+          <button class="life" disabled={!helps[h]} onclick={() => (h === 'poll' && !q.kind ? (polling = true) : useHelp(h))}>
             <span class="ico"><LifelineIcon help={h} /></span>
             <span><strong>{helpName[h]}</strong><small>{helps[h] ? helpBlurb[h] : 'Already used this round'}</small></span>
           </button>
@@ -700,6 +754,29 @@
     padding: 0.8rem 1rem;
     border-radius: 12px;
   }
+  .prompt.typed {
+    --picture-max: 22vh;
+    max-height: 42vh;
+    overflow-y: auto;
+    font-size: 1.1rem;
+  }
+  .changeable {
+    margin: 0;
+    text-align: center;
+    font-size: 0.95rem;
+    color: rgb(255 250 243 / 0.9);
+  }
+  .typed-stamp {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-family: var(--display);
+    font-size: 2.2rem !important;
+    line-height: 1.1;
+    color: var(--paper) !important;
+    background: rgb(0 0 0 / 0.18);
+    padding: 0.4rem 1rem;
+    border-radius: 12px;
+  }
   .help-note {
     background: var(--amber);
     color: #4a3300;
@@ -718,6 +795,8 @@
   .pad :global(.block) {
     min-height: 5.5rem;
     flex-direction: column;
+    /* Stacked in a column: wrapping would set the shape and a long answer side by side. */
+    flex-wrap: nowrap;
     justify-content: center;
     text-align: center;
     gap: 0.5rem;
@@ -726,8 +805,13 @@
     width: 3.2rem;
     height: 3.2rem;
   }
+  .pad :global(.block .mark) {
+    flex: none;
+  }
   .pad :global(.block .text) {
     flex: none;
+    align-self: stretch;
+    text-align: center;
     font-size: 1.5rem;
   }
   .leave {

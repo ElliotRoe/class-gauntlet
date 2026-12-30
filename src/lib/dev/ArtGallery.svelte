@@ -9,6 +9,8 @@
 
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const MAX_W = 360;
+  /** The widest sprite a one-column card shows whole: the 220px column less the card's and stage's padding and border. */
+  const CARD_W = 220 - 2 * 10 - 2 - 2 * 8;
 
   let scale = $state(3);
   let color = $state<CastleColor>('azure');
@@ -65,7 +67,7 @@
             {@const m = sheets[name]}
             {@const s = fit(name)}
             {@const tag = playing(name)}
-            <article>
+            <article class:wide={!strips && m.w * s > CARD_W}>
               <div class="stage">
                 {#if strips}
                   <span class="strip" style="width: {m.w * m.frames.length * s}px; height: {m.h * s}px; background-image: url({sheetUrl(name, color)}); background-size: 100% 100%"></span>
@@ -136,9 +138,14 @@
     padding: 10px;
     min-width: 0;
   }
+  /* A sprite wider than one column (up to MAX_W, which two columns always hold) spans two. */
+  article.wide {
+    grid-column: span 2;
+  }
   .stage {
     display: grid;
-    place-items: center;
+    /* safe: a sheet wider than the card scrolls from its left edge instead of losing both sides. */
+    place-items: safe center;
     min-height: 96px;
     overflow: auto;
     border-radius: 6px;

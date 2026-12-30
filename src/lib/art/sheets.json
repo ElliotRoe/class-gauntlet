@@ -1534,6 +1534,37 @@
   "mode": "castles",
   "group": "castle"
  },
+ "archer": {
+  "w": 21,
+  "h": 24,
+  "frames": [
+   200,
+   160,
+   400,
+   300
+  ],
+  "tags": {
+   "ready": [
+    0,
+    0
+   ],
+   "draw": [
+    1,
+    2
+   ],
+   "loose": [
+    3,
+    3
+   ]
+  },
+  "pivot": {
+   "x": 6,
+   "y": 23
+  },
+  "teamed": true,
+  "mode": "castles",
+  "group": "characters"
+ },
  "builder": {
   "w": 18,
   "h": 16,
@@ -1953,7 +1984,7 @@
   "mode": "castles",
   "group": "effects"
  },
- "glow-pool": {
+ "glow-ring": {
   "w": 120,
   "h": 34,
   "frames": [
@@ -2001,8 +2032,8 @@
   "group": "effects"
  },
  "shield": {
-  "w": 84,
-  "h": 75,
+  "w": 88,
+  "h": 84,
   "frames": [
    60,
    60,
@@ -2035,8 +2066,8 @@
    ]
   },
   "pivot": {
-   "x": 42,
-   "y": 73
+   "x": 44,
+   "y": 83
   },
   "teamed": false,
   "mode": "castles",

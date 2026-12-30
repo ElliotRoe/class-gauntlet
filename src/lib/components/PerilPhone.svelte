@@ -9,6 +9,7 @@
   import AnswerBlock from './AnswerBlock.svelte';
   import Avatar from './Avatar.svelte';
   import TroveChest from './art/TroveChest.svelte';
+  import TypedAnswer from './TypedAnswer.svelte';
 
   let { view, seconds }: { view: PerilView; seconds: number | null } = $props();
 
@@ -21,7 +22,9 @@
     !!open?.answering && open.answering === (view.solo ? me.nickname : team?.name),
   );
   const letter = (i: number | null | undefined) => (i == null ? '' : String.fromCharCode(65 + i));
-  let wager = $state(100);
+  /** The Wager as typed; empty while the box is cleared. */
+  let wager = $state<number | null>(100);
+  const wagerReady = $derived(typeof wager === 'number' && wager >= 5 && wager <= me.maxWager);
 
   // Right after a Buzz the answers wait a moment (the engine ignores them too),
   // so the tap that buzzed can't land on an answer block.
@@ -141,7 +144,7 @@
           class="moment"
           onsubmit={(e) => {
             e.preventDefault();
-            student.wager(wager);
+            if (wagerReady && wager !== null) student.wager(wager);
           }}
         >
           <TroveChest scale={2} />
@@ -158,9 +161,12 @@
             max={me.maxWager}
             step="5"
             bind:value={wager}
+            placeholder="Amount"
             aria-label="Wager"
           />
-          <button class="go">{me.myWager === null ? 'Wager' : `Change (now ${me.myWager})`}</button>
+          <button class="go" disabled={!wagerReady}>
+            {#if !wagerReady}Wager{:else if me.myWager === null}Wager {wager}{:else}Change to {wager} (now {me.myWager}){/if}
+          </button>
           {#if open?.teamWagers?.length}
             <p class="note">
               {open.teamWagers.map((w) => `${w.nickname}: ${w.amount}`).join(' · ')}
@@ -171,6 +177,25 @@
         <div class="moment">
           <h1>Treasure Trove!</h1>
           <p>{open?.answering} {view.solo ? 'is' : 'are'} wagering…</p>
+        </div>
+      {/if}
+    {:else if phase === 'ANSWERING' && open?.kind}
+      {#if open.checking}
+        <div class="moment">
+          <h1>Checking the answer…</h1>
+          <p>Your teacher is looking at what {open.answering} typed.</p>
+        </div>
+      {:else if me.typesAnswer}
+        <div class="prompt typed"><Rich rich={open.rich?.prompt} text={open.prompt ?? ''} /></div>
+        <TypedAnswer
+          kind={open.kind}
+          onsend={(text) => student.perilTyped(text)}
+          hint={view.solo ? 'Your answer counts as soon as you send it.' : `You answer for the ${team?.name ?? 'team'}. It counts as soon as you send it.`}
+        />
+      {:else}
+        <div class="moment">
+          <h1>{open.buzzer ? `${open.buzzer} is answering` : `${open.answering} ${view.solo ? 'is' : 'are'} answering`}</h1>
+          <p>{answeringIsMine && !view.solo ? `${open.buzzer ?? 'A teammate'} types the answer for your team.` : 'Watch the board.'}</p>
         </div>
       {/if}
     {:else if phase === 'ANSWERING' && open?.choices}
@@ -213,9 +238,11 @@
           <h1 class="shout">Not quite</h1>
           {#if open.result.points}<p class="plus">{open.result.points}</p>{/if}
         {:else}
-          <h1>The answer was {letter(open.correct)}</h1>
+          <h1>The answer was {open.answerText ?? letter(open.correct)}</h1>
         {/if}
-        {#if open.correct !== null && open.choices}<p>
+        {#if open.result?.text}<p>{open.result.name} said <b>{open.result.text}</b></p>{/if}
+        {#if open.answerText && (open.result?.correct || answeringIsMine)}<p>The answer was <b>{open.answerText}</b></p>{/if}
+        {#if open.correct !== null && open.correct >= 0 && open.choices}<p>
             {letter(open.correct)}: <Rich rich={open.rich?.choices[open.correct]} text={open.choices[open.correct]} />
           </p>{/if}
       </div>
@@ -324,6 +351,12 @@
     font-size: 4.5rem !important;
     line-height: 1;
   }
+  .prompt.typed {
+    --picture-max: 22vh;
+    max-height: 42vh;
+    overflow-y: auto;
+    font-size: 1.1rem;
+  }
   .prompt {
     --picture-max: 30vh;
     background: var(--paper);
@@ -422,6 +455,15 @@
     padding: 0.5rem;
     border-radius: 12px;
     border: 0;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .big-input::placeholder {
+    color: #8a7d70;
+    opacity: 1;
+  }
+  .go:disabled {
+    opacity: 0.55;
   }
   .go {
     font: inherit;

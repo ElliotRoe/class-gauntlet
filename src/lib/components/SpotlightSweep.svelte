@@ -1,8 +1,8 @@
 <script lang="ts">
   // The whole class in the dark; a spotlight wanders over the crowd and lands
-  // on the new champion. Used when a round begins. The dark and the light are
-  // dithered pixels (PixelLight), not a smooth gradient.
-  import { untrack } from 'svelte';
+  // on the new champion. Used when a round begins. The dark (over the crowd) and the
+  // light (a beam under it) are pixels in palette steps (PixelLight), not a smooth gradient.
+  import { tick, untrack } from 'svelte';
   import Avatar from './Avatar.svelte';
   import PixelLight from './art/PixelLight.svelte';
   import type { CrowdMember } from './Crowd.svelte';
@@ -40,8 +40,12 @@
       if (done) return;
       done = true;
       landed = true;
-      const final = centre(target);
-      if (final) ({ x, y } = final);
+      // Settled, the rest of the class (all in the dark by now) steps out and the champion stands alone,
+      // centred over the heading; the pool sits on them there, dropped a little to take in the name.
+      void tick().then(() => {
+        const final = centre(target);
+        if (final) ({ x, y } = { x: final.x, y: final.y + size * 0.19 - 6 });
+      });
       onlanded?.();
     };
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -78,25 +82,31 @@
 </script>
 
 <div class="sweep" class:landed bind:this={box} style="--s: {size}px">
+  <!-- The light itself, under the crowd: a cone from the top onto the face, and a pool on the floor below it. -->
+  <PixelLight mode="beam" {x} y={y - size * 0.15} radius={size * 0.65} />
   <ul>
-    {#each people as p (p.id)}
+    {#each landed ? people.filter((p) => p.id === targetId) : people as p (p.id)}
       <li data-id={p.id} class:chosen={landed && p.id === targetId}>
         <span class="face"><Avatar name={p.nickname} {size} /></span>
         <span class="name">{p.nickname}</span>
       </li>
     {/each}
   </ul>
-  <PixelLight mode="dark" {x} {y} radius={size * (landed ? 1.5 : 1.1)} />
+  <!-- Settled, the pool is tightened so its last dithered pixels (to 1.14 × the radius) fall in the
+       gap beside the chosen card (half a card, size/2 + 1rem, plus most of the 0.8rem gap): no slices of neighbours. -->
+  <PixelLight mode="dark" {x} {y} radius={landed ? (size / 2 + 28) / 1.14 : size * 1.1} cone={size * 0.65} />
 </div>
 
 <style>
   .sweep {
     position: relative;
-    padding: 2rem 1rem;
+    /* room above the crowd for the beam to come down from */
+    padding: 6rem 1rem 2.5rem;
     border-radius: 18px;
     overflow: hidden;
   }
   ul {
+    position: relative;
     list-style: none;
     display: flex;
     flex-wrap: wrap;

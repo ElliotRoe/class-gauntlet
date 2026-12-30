@@ -1,3 +1,4 @@
+import { skippingCountdowns } from '../skip-countdowns';
 import { describe, expect, test } from 'bun:test';
 import type { Question } from '../types';
 import { ClassicEngine, createClassicSession, reportOf } from './engine';
@@ -12,7 +13,7 @@ function setup(names: string[], settings: Partial<ClassicSettings> = {}) {
   let now = 1_000_000;
   let seed = 7;
   const clock = { now: () => now, random: () => ((seed = (seed * 16807) % 2147483647) / 2147483647) };
-  const engine = new ClassicEngine(createClassicSession({ code: '123456', title: 'Facts', questions, settings: { shuffleAnswers: false, ...settings }, clock }), clock);
+  const engine = skippingCountdowns(new ClassicEngine(createClassicSession({ code: '123456', title: 'Facts', questions, settings: { shuffleAnswers: false, ...settings }, clock }), clock));
   const ids = names.map((nickname) => {
     const joined = engine.join({ nickname });
     if (!joined.ok) throw new Error(joined.message);
@@ -29,7 +30,8 @@ describe('Classic', () => {
     ok(engine.start());
     expect(engine.session.phase).toBe('QUESTION');
     ok(engine.answer(ana, 1));
-    expect(engine.answer(ana, 0).ok).toBe(false); // an answer is final
+    ok(engine.answer(ana, 0)); // an answer can change until the answers lock
+    ok(engine.answer(ana, 1));
     ok(engine.answer(ben, 0));
     expect(engine.session.phase).toBe('QUESTION');
     ok(engine.answer(cy, 1));
@@ -123,8 +125,9 @@ describe('Classic', () => {
     expect(engine.tick()).toBe(false);
     expect(engine.extendTime(30).ok).toBe(false);
     ok(engine.answer(ids[0], 1));
-    expect(engine.player(ids[0])!.points).toBe(1000);
+    expect(engine.player(ids[0])!.points).toBe(0); // scored once the answers lock
     ok(engine.lock());
+    expect(engine.player(ids[0])!.points).toBe(1000);
     expect(engine.session.phase).toBe('REVEAL');
   });
 
@@ -137,9 +140,9 @@ describe('Classic', () => {
     expect(engine.session.deadline).toBe(openedAt + 20_000);
     advance(10_000);
     ok(engine.answer(ids[0], 1)); // halfway through this question's 20 seconds
-    expect(engine.player(ids[0])!.points).toBe(750);
     advance(10_000);
     expect(engine.tick()).toBe(true);
+    expect(engine.player(ids[0])!.points).toBe(750);
     ok(engine.next());
     expect(engine.session.deadline).toBe(engine.session.openedAt! + 90_000);
   });
@@ -148,7 +151,7 @@ describe('Classic', () => {
     const many: Question[] = Array.from({ length: 8 }, (_, i) => ({ id: `q${i}`, prompt: `Q${i}?`, choices: ['a', 'b'], correct: 0 }));
     const ids = many.map((q) => q.id);
     const clock = { now: () => 1_000_000, random: () => 0.3 };
-    const fresh = () => new ClassicEngine(createClassicSession({ code: '123456', title: 'Facts', questions: many, clock, noDevices: true }), clock);
+    const fresh = () => skippingCountdowns(new ClassicEngine(createClassicSession({ code: '123456', title: 'Facts', questions: many, clock, noDevices: true }), clock));
 
     const off = fresh();
     expect(off.updateSettings({ shuffleQuestions: true }).ok).toBe(true);
@@ -172,7 +175,7 @@ describe('Classic with no student devices', () => {
   test('starts with nobody joined, and only the teacher shows the answer', () => {
     let now = 1_000_000;
     const clock = { now: () => now, random: () => 0.5 };
-    const engine = new ClassicEngine(createClassicSession({ code: '123456', title: 'Facts', questions, noDevices: true, clock }), clock);
+    const engine = skippingCountdowns(new ClassicEngine(createClassicSession({ code: '123456', title: 'Facts', questions, noDevices: true, clock }), clock));
     expect(engine.start()).toEqual({ ok: true });
     now += 120_000;
     expect(engine.tick()).toBe(false);
@@ -195,10 +198,10 @@ describe('Classic answers', () => {
     }));
     let seed = 3;
     const clock = { now: () => 1_000_000, random: () => ((seed = (seed * 16807) % 2147483647) / 2147483647) };
-    const engine = new ClassicEngine(
+    const engine = skippingCountdowns(new ClassicEngine(
       createClassicSession({ code: '123456', title: 'Facts', questions: many, settings: { shuffleAnswers: true, scoring: true }, clock }),
       clock,
-    );
+    ));
     const joined = engine.join({ nickname: 'Ana' });
     if (!joined.ok) throw new Error(joined.message);
     const ana = joined.player.id;

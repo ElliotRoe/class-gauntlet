@@ -320,6 +320,40 @@ function drawHerald() {
   });
 }
 
+// ---------------------------------------------------------------- archer (21×24)
+// The herald's cap, tunic and hose (same canvas and pivot), with a longbow instead of the horn:
+// a wooden stave bowed forward (W2, a W1 highlight on its back), a linen string (C1).
+// 0 ready (string slack), 1 half drawn, 2 full draw (string at the cheek), 3 loosed (string
+// snapped back, hand open). He rises on the battlements to shoot, so the bow is against open sky.
+function archerFrame(pull) {
+  const g = grid(21, 24);
+  map(g, ['.gA.gA', '.gA.gA', '.gA.gA', '.gA.gA', '.NNNNNN'].map((r) => r.replace(/(.gA)\.gA/, '$1gA.')), 2, 17);
+  g.rect(3, 17, 6, 20, 'S2'); g.vline(3, 17, 20, 'S3'); g.vline(5, 17, 20, 'S3'); g.set(4, 17, 'S4'); g.vline(4, 18, 20, 0);
+  map(g, ['NNN.NNN'], 2, 21);
+  map(g, H_BODY, 1, 9);
+  map(g, H_HEAD, 1, 0);
+  ink(g);
+  // the stave: tips at (14, 3) and (14, 19), bowed forward to x 17 at the grip (row 11)
+  const staveX = (y) => Math.round(14 + 3 * Math.sin(((y - 3) / 16) * Math.PI));
+  for (let y = 3; y <= 19; y++) { const x = staveX(y); g.set(x, y, 'W2'); g.set(x - 1, y, y === 3 || y === 19 ? 'O' : 'W1'); g.set(x + 1, y, 'O'); }
+  g.set(14, 2, 'O'); g.set(14, 20, 'O');
+  // the string, from tip to tip through the drawing hand
+  const hand = [[13, 11], [11, 11], [9, 10], [13, 11]][pull];
+  g.line(13, 3, hand[0], hand[1], 'C1'); g.line(hand[0], hand[1], 13, 19, 'C1');
+  // the bow arm out to the grip; the drawing hand on the string (open once loosed)
+  g.line(5, 11, 15, 11, 'T'); g.line(5, 12, 14, 12, 'TD'); g.set(16, 11, 'H1'); g.set(16, 12, 'H2');
+  if (pull > 0 && pull < 3) { g.set(hand[0], hand[1], 'H1'); g.set(hand[0], hand[1] + 1, 'H2'); }
+  if (pull === 3) { g.set(8, 10, 'H1'); g.set(8, 9, 'H2'); }
+  return g;
+}
+function drawArcher() {
+  writeSprite('characters/archer.sprite.json', [0, 1, 2, 3].map(archerFrame), {
+    durations: [200, 160, 400, 300],
+    tags: [{ name: 'ready', from: 0, to: 0 }, { name: 'draw', from: 1, to: 2 }, { name: 'loose', from: 3, to: 3 }],
+    pivot: { x: 6, y: 23 },
+  });
+}
+
 // ---------------------------------------------------------------- knight on horseback (36×27)
 // A white horse in a team caparison (gold boss, gold-trimmed zigzag hem), brown mane and tail,
 // bridle and rein; a knight in a steel great helm (visor slit, team plume), team surcoat,
@@ -494,4 +528,5 @@ drawGuard();
 drawPeek();
 drawRogue();
 drawHerald();
+drawArcher();
 drawHorse();

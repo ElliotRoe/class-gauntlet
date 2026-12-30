@@ -52,14 +52,17 @@ test('a full game over peer-to-peer: join, spotlight, answers, lifeline, reveal,
   await ben.reload();
   await expect(ben.locator('.strip .pts')).toHaveText('12', { timeout: 30_000 });
 
-  // Question 2 (answer B = -6): Ana polls the class through the ⚡ button.
+  // Question 2 (answer −6): Ana polls the class through the ⚡ button.
   await teacher.getByRole('button', { name: /Next question/ }).click();
-  await ben.getByRole('button', { name: /^[A-D]: −6$/ }).click();
+  const minusSix = ben.getByRole('button', { name: /^[A-D]: −6$/ });
+  // Answers are shuffled: poll the letter −6 landed on.
+  const letter = ((await minusSix.getAttribute('aria-label')) ?? (await minusSix.textContent()) ?? '').trim()[0];
+  await minusSix.click();
   await cy.getByRole('button', { name: /^[A-D]: 6$/ }).click();
   await ana.getByRole('button', { name: 'Lifelines' }).click({ timeout: 10_000 });
-  await ana.getByRole('button', { name: /Poll the Class/ }).click();
-  await ana.getByRole('button', { name: 'Poll answer B' }).click();
-  await expect(ana.getByText('1 of 2 chose B')).toBeVisible();
+  await ana.getByRole('button', { name: /Ask the Class/ }).click();
+  await ana.getByRole('button', { name: `Poll answer ${letter}` }).click();
+  await expect(ana.getByText(`1 of 2 chose ${letter}`)).toBeVisible();
   await ana.getByRole('button', { name: /^[A-D]: −6$/ }).click();
   await expect(teacher.getByText('Ana is right!')).toBeVisible({ timeout: 10_000 });
 

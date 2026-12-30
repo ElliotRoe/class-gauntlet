@@ -1,3 +1,4 @@
+import { skippingCountdowns } from '../skip-countdowns';
 import { describe, expect, test } from 'bun:test';
 import type { Question } from '../types';
 import { CastlesEngine, createCastlesSession } from './engine';
@@ -23,7 +24,7 @@ function setup(teamNames: string[], students: string[], settings: Partial<Castle
     noDevices: options.noDevices,
     clock,
   });
-  const engine = new CastlesEngine(session, clock);
+  const engine = skippingCountdowns(new CastlesEngine(session, clock));
   const ids = students.map((nickname) => {
     const joined = engine.join({ nickname });
     if (!joined.ok) throw new Error(joined.message);

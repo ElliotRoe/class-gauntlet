@@ -139,7 +139,7 @@
     </div>
     <div class="pools">
       {#each colours as color (color)}
-        <figure><Sprite name="glow-pool" scale={2} {color} tag="pulse" loop /><figcaption>{teamTones[color].name}</figcaption></figure>
+        <figure><Sprite name="glow-ring" scale={2} {color} tag="pulse" loop /><figcaption>{teamTones[color].name}</figcaption></figure>
       {/each}
     </div>
   </section>

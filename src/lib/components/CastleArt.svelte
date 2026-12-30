@@ -90,6 +90,8 @@
       <Sprite name="tower-{parts.right.shape}" scale={s} color={parts.right.color} frame={damage} flip class="layer" />
       <Sprite name="top-tower-{parts.right.top}" scale={s} color={parts.right.color} flip class="layer" />
       {#each [['keep', parts.middle, false], ['tower', parts.left, false], ['tower', parts.right, true]] as const as [kind, part, mirror], i (i)}
+        <!-- The keep's flag is struck while the Cannon is up behind it, so the pole never runs through the gun. -->
+        {#if !(behind && kind === 'keep')}
         <span class="flag" style={flagAt(kind, part.top, mirror)}>
           {#if damage === 2}
             <Sprite name="flag-{part.flag}" scale={s} color={part.color} tag="tattered" />
@@ -97,6 +99,7 @@
             <Sprite name="flag-{part.flag}" scale={s} color={part.color} tag="wave" loop delay={-i * 230} />
           {/if}
         </span>
+        {/if}
       {/each}
       {#if life}
         <span class="layer grounds" aria-hidden="true">
@@ -106,7 +109,7 @@
         </span>
       {/if}
       {#if shield}
-        <Sprite name="shield" scale={s} tag="idle" loop style="position: absolute; left: {-6 * s}px; top: {-5 * s}px" />
+        <Sprite name="shield" scale={s} tag="idle" loop style="position: absolute; left: {-8 * s}px; top: {-5 * s}px" />
       {/if}
     {/if}
   </span>

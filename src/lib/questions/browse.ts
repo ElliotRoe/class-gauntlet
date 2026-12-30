@@ -1,3 +1,4 @@
+import { answerText } from '../game/answers';
 import type { Question, QuestionBank } from '../game/types';
 
 /**
@@ -33,7 +34,7 @@ export function browse(library: QuestionBank[], query: BrowseQuery): BrowseRow[]
     .flatMap((bank) => bank.questions.map((question) => ({ question, bank })))
     .filter(
       (row) =>
-        (!words || [row.question.prompt, ...row.question.choices].some((text) => text.toLowerCase().includes(words))) &&
+        (!words || [row.question.prompt, ...row.question.choices, ...(row.question.kind ? [answerText(row.question)] : [])].some((text) => text.toLowerCase().includes(words))) &&
         query.filters.every((filter) => matches(row, filter)),
     );
 }

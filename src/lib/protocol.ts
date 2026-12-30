@@ -9,23 +9,28 @@ import type { View } from './game/views';
 /** What a student's device sends the teacher's tab. */
 export type StudentMessage =
   | { type: 'hello'; nickname: string; playerId?: string; secret?: string }
-  | { type: 'answer'; attemptId: string; choice: number }
-  | { type: 'one-answer'; attemptId: string; choice: number }
+  /** `text` carries a typed Short Answer or Number Answer (choice is then -1). */
+  | { type: 'answer'; attemptId: string; choice: number; text?: string }
+  | { type: 'one-answer'; attemptId: string; choice: number; text?: string }
   | { type: 'help'; help: Help; choice?: number }
   /** Champion: a vote in a Rescue. */
   | { type: 'rescue-vote'; playerId: string }
   /** Peril! */
   | { type: 'buzz' }
   | { type: 'vote'; choice: number }
+  /** Peril!: the typed answer, from the student who buzzed. */
+  | { type: 'peril-typed'; text: string }
   | { type: 'wager'; amount: number }
   | { type: 'pick'; column: number; row: number }
   | { type: 'choose-team'; teamId: string }
   /** Castles (choose-team is shared with Peril!) */
-  | { type: 'castle-vote'; choice: number }
+  | { type: 'castle-vote'; choice: number; text?: string }
+  /** Castles: a vote among the Short Answers the Team typed, by match key. */
+  | { type: 'castle-pick'; key: string }
   | { type: 'castle-target'; target: Target }
   | { type: 'castle-design'; patch: CastlePatch }
   /** Classic */
-  | { type: 'classic-answer'; choice: number }
+  | { type: 'classic-answer'; choice: number; text?: string }
   | { type: 'leave' }
   | { type: 'ping' };
 

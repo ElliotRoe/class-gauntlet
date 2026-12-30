@@ -23,11 +23,37 @@ A named group of students who play as one, in Peril! or Castles.
 _Avoid_: Group, house
 
 **Team Vote**:
-How a Team answers on Student Devices: every member votes for a choice, and the choice with the most votes is the Team's answer.
+How a Team answers on Student Devices: every member votes for a choice, and the choice with the most votes is the Team's answer. For a Short Answer, every member first types an answer, then the Team votes among the answers they typed.
 
 **Question Bank**:
 A named collection of questions a teacher keeps in their library; the same thing Question Commons reads from a file.
 _Avoid_: Question set, deck, quiz
+
+**Answer Kind**:
+How a question is answered: Multiple Choice, Short Answer or Number Answer.
+_Avoid_: Question type, format
+
+**Multiple Choice**:
+A question answered by picking one of two to four given answers, exactly one of them right. With no Student Devices, the teacher picks the answer the student or Team gave and the game checks it.
+
+**Short Answer**:
+A question answered by typing a word or phrase, which counts as right when it matches one of its Accepted Answers. With no Student Devices the answer is spoken, and the teacher judges it right or wrong.
+_Avoid_: Free response, open-ended, text answer
+
+**Accepted Answer**:
+A word or phrase the teacher has said counts as right for a Short Answer. A typed answer matches it when only capitals, spacing or punctuation differ. Before the answer is revealed, the teacher can accept any typed answer that didn't match.
+
+**Number Answer**:
+A question answered with a number, which counts as right when its value equals the correct number, or comes within the Margin when the question has one. Different ways of writing the same value (0.5, .5 and 1/2) count as the same answer. With no Student Devices, the teacher types the number the student said and the game checks it.
+_Avoid_: Numeric, numerical, math answer
+
+**Margin**:
+How far a Number Answer may be from the correct number and still count as right.
+_Avoid_: Tolerance, range
+
+**Countdown**:
+The few seconds before each question appears, counting down so the class sees it coming. The teacher can skip it. Peril! has none: a picked Tile opens straight away, for the teacher to read aloud.
+_Avoid_: Timer, which is the time to answer
 
 **Topic**:
 A concept a question covers, as Question Commons names it. A question can have several, and a Topic gathers questions from across Question Banks.

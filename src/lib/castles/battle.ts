@@ -8,24 +8,65 @@ export const STAGE = { width: 1600, height: 900 } as const;
 
 export type Point = { x: number; y: number };
 
-/** How big (in stage units) each Castle stands, by how many there are. */
-export const castleSize = (count: number): number => (count <= 3 ? 250 : count <= 4 ? 230 : count <= 6 ? 200 : 170);
+/**
+ * How much of the stage one Castle takes, round its centre (stage units): its
+ * flags rise 165 above, its nameplate ends 155 below, and its stats reach 245
+ * to one side (measured from the 72-art-px picture at the stage's scale).
+ */
+export const FOOTPRINT = { above: 165, below: 155, half: 120, stats: 245 } as const;
+/** The HUD runs along the top of the stage: nothing of a Castle goes above this. */
+export const HUD_BOTTOM = 62;
+
+export type Rect = { x0: number; y0: number; x1: number; y1: number };
+export type CastleLayout = {
+  /** Where each Castle stands (the centre of its picture), in turn order round the field. */
+  spots: Point[];
+  /** Which side each Castle's stats go: its outer side, or (in the crowded rows) all to the right. */
+  statsWest: boolean[];
+  /** The middle of the field that no Castle, name, flag or stat reaches: the question card and banner go here. */
+  free: Rect;
+};
+
+/** Rows of Castles along the top and bottom (6 to 8 Teams), all stats to the right, a band left clear between. */
+function rows(top: number[], bottom: number[]): CastleLayout {
+  const yTop = HUD_BOTTOM + FOOTPRINT.above + 1;
+  const yBottom = STAGE.height - 2 - FOOTPRINT.below;
+  // Turn order goes round: along the top left to right, then back along the bottom.
+  const spots = [...top.map((x) => ({ x, y: yTop })), ...[...bottom].reverse().map((x) => ({ x, y: yBottom }))];
+  return { spots, statsWest: spots.map(() => false), free: { x0: 120, y0: yTop + FOOTPRINT.below + 6, x1: 1480, y1: yBottom - FOOTPRINT.above - 6 } };
+}
 
 /**
- * Where each Castle stands (the centre of its picture), in turn order round
- * an ellipse. Two face each other across the field; more spread evenly from
- * the top (or, with an even number, from just off the top so none hides
- * behind the question card).
+ * Where the Castles stand. The middle of the field is kept clear first, for
+ * the question card and the banner; the Castles stand round it, none above
+ * another's name, each with its stats on its outer side. Up to five, the clear
+ * middle is a tall column; with six or more, two rows leave a band between.
  */
-export function castlePositions(count: number): Point[] {
-  const centre = { x: 800, y: 470 };
-  const radius = { x: 565, y: 285 };
-  const start = count === 2 ? 0 : -90 + (count % 2 === 0 ? 180 / count : 0);
-  return Array.from({ length: count }, (_, i) => {
-    const angle = ((start + (360 * i) / count) * Math.PI) / 180;
-    return { x: Math.round(centre.x + radius.x * Math.cos(angle)), y: Math.round(centre.y + radius.y * Math.sin(angle)) };
-  });
+export function castleLayout(count: number): CastleLayout {
+  const top = HUD_BOTTOM + FOOTPRINT.above + 1;
+  const low = 700;
+  const sides = (spots: Point[], free: Rect): CastleLayout => ({ spots, statsWest: spots.map((p) => p.x < STAGE.width / 2 - 40), free });
+  switch (count) {
+    case 1:
+    case 2:
+      return sides([{ x: 1320, y: 480 }, { x: 280, y: 480 }].slice(0, Math.max(1, count)), { x0: 410, y0: HUD_BOTTOM + 8, x1: 1190, y1: 892 });
+    case 3:
+      return sides([{ x: 800, y: top }, { x: 1300, y: low }, { x: 300, y: low }], { x0: 430, y0: top + FOOTPRINT.below + 6, x1: 1170, y1: 892 });
+    case 4:
+      return sides([{ x: 1300, y: top }, { x: 1300, y: low }, { x: 300, y: low }, { x: 300, y: top }], { x0: 430, y0: HUD_BOTTOM + 8, x1: 1170, y1: 892 });
+    case 5:
+      return sides([{ x: 800, y: top }, { x: 1330, y: 300 }, { x: 1330, y: 720 }, { x: 270, y: 720 }, { x: 270, y: 300 }], { x0: 400, y0: top + FOOTPRINT.below + 6, x1: 1200, y1: 892 });
+    case 6:
+      return rows([300, 800, 1300], [300, 800, 1300]);
+    case 7:
+      return rows([200, 580, 960, 1340], [300, 800, 1300]);
+    default:
+      return rows([200, 580, 960, 1340], [200, 580, 960, 1340]);
+  }
 }
+
+/** Where each Castle stands (the centre of its picture), in turn order. */
+export const castlePositions = (count: number): Point[] => castleLayout(count).spots;
 
 /** The arc's control point: above the middle of the line, but never so high the arc leaves the top of the field. */
 function controlPoint(from: Point, to: Point, height: number): Point {
@@ -78,14 +119,22 @@ export type Road = { a: number; b: number; from: Point; control: Point; to: Poin
 export function roads(feet: Point[]): Road[] {
   const n = feet.length;
   const list: Road[] = [];
+  const [left, right] = [Math.min(...feet.map((f) => f.x)), Math.max(...feet.map((f) => f.x))];
+  const [top, bottom] = [Math.min(...feet.map((f) => f.y)), Math.max(...feet.map((f) => f.y))];
   for (let a = 0; a < n; a++)
     for (let b = a + 1; b < n; b++) {
       const from = feet[a];
       const to = feet[b];
       const neighbours = b - a === 1 || (a === 0 && b === n - 1);
       const length = Math.hypot(to.x - from.x, to.y - from.y);
-      const bend = neighbours ? 0.05 : 0.14 * ((a + b) % 2 ? 1 : -1);
-      const control = { x: (from.x + to.x) / 2 - ((to.y - from.y) / length) * length * bend, y: (from.y + to.y) / 2 + ((to.x - from.x) / length) * length * bend };
+      let bend = neighbours ? 0.05 : 0.14 * ((a + b) % 2 ? 1 : -1);
+      const controlFor = (k: number) => ({ x: (from.x + to.x) / 2 - ((to.y - from.y) / length) * length * k, y: (from.y + to.y) / 2 + ((to.x - from.x) / length) * length * k });
+      // A road bowing out past the ring of Castles would leave the field (and be cut off at its
+      // edge), so it bows the other way, inward.
+      const mid = (c: Point) => ({ x: (from.x + 2 * c.x + to.x) / 4, y: (from.y + 2 * c.y + to.y) / 4 });
+      const m = mid(controlFor(bend));
+      if (m.x < left || m.x > right || m.y < top || m.y > bottom) bend = -bend;
+      const control = controlFor(bend);
       list.push({ a, b, from, control, to, d: `M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}` });
     }
   return list;

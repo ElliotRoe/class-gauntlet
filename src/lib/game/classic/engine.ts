@@ -1,5 +1,6 @@
-import { MAX_PLAYERS, nicknameProblem, normalizeNickname, randomId, type Clock, type Result } from '../engine';
+import { COUNTDOWN_MS, MAX_PLAYERS, nicknameProblem, normalizeNickname, randomId, type Clock, type Result } from '../engine';
 import { withShuffledChoices } from '../choices';
+import { cleanTyped, groupTyped, isRight, isTyped, missesToReview, typedKey, answerText } from '../answers';
 import type { Question } from '../types';
 import {
   DEFAULT_CLASSIC_SETTINGS,
@@ -15,6 +16,10 @@ import {
  * message a person can read.
  *
  *   LOBBY ─start→ QUESTION ─everyone in or time's up→ REVEAL ─next→ QUESTION … ─next after the last→ REPORT
+ *
+ * Each question opens behind a Countdown; its clock starts when that ends.
+ * When a typed Short Answer missed, the answers go to CHECKING first, where the
+ * teacher accepts the misses that should count, then on to REVEAL.
  *
  * With no student devices nobody joins: the class answers on paper or by hand, and
  * only the teacher's lock shows the answer (the timer is a guide).
@@ -166,32 +171,80 @@ export class ClassicEngine {
     s.index = index;
     s.answers[index] = [];
     // The session holds its own copy of each question, so the shuffled choices are what the views and the Report read.
-    if (s.settings.shuffleAnswers) s.questions[index] = withShuffledChoices(s.questions[index], this.clock.random);
-    s.openedAt = this.clock.now();
-    s.deadline = s.settings.noTimeLimit ? null : s.openedAt + s.settings.timerSeconds * 1000;
+    if (s.settings.shuffleAnswers && !isTyped(s.questions[index])) s.questions[index] = withShuffledChoices(s.questions[index], this.clock.random);
+    (s.acceptedTyped ??= [])[index] = [];
     s.phase = 'QUESTION';
+    s.countdownUntil = this.clock.now() + COUNTDOWN_MS;
+    this.startClock(s.countdownUntil);
     return this.changed();
   }
 
-  answer(playerId: string, choice: number): Result {
+  /** The question's clock starts once the Countdown ends. */
+  private startClock(at: number) {
+    const s = this.session;
+    s.openedAt = at;
+    s.deadline = s.settings.noTimeLimit ? null : at + s.settings.timerSeconds * 1000;
+    s.limitMs = s.settings.noTimeLimit ? null : s.settings.timerSeconds * 1000;
+  }
+
+  /** Whether the Countdown before the open question is still running. */
+  get counting(): boolean {
+    const s = this.session;
+    return s.phase === 'QUESTION' && s.countdownUntil != null && this.clock.now() < s.countdownUntil;
+  }
+
+  /** Skips the rest of the Countdown: the question shows now. */
+  skipCountdown(): Result {
+    const s = this.session;
+    if (s.phase !== 'QUESTION' || s.countdownUntil == null) return no('No Countdown is running.');
+    s.countdownUntil = null;
+    this.startClock(this.clock.now());
+    return this.changed();
+  }
+
+  /**
+   * A student's answer: a choice for Multiple Choice, typed words for a Short
+   * Answer or Number Answer. They may change it until the answers lock.
+   */
+  answer(playerId: string, choice: number, typed?: string): Result {
     const s = this.session;
     const question = this.question;
-    if (s.phase !== 'QUESTION' || !question) return no('Wait for the next question.');
+    if (s.phase !== 'QUESTION' || !question || this.counting) return no('Wait for the next question.');
     if (!this.player(playerId)) return no('Join the game first.');
     const answers = s.answers[s.index];
-    if (answers.some((a) => a.playerId === playerId)) return no('You’ve already answered.');
-    if (!Number.isInteger(choice) || choice < 0 || choice >= question.choices.length) return no('Pick one of the answers.');
+    let text: string | undefined;
+    if (isTyped(question)) {
+      text = cleanTyped(typed);
+      if (!text) return no('Type an answer.');
+      if (question.kind === 'number' && typedKey(question, text) === null) return no('That isn’t a number.');
+      choice = -1;
+    } else if (!Number.isInteger(choice) || choice < 0 || choice >= question.choices.length) return no('Pick one of the answers.');
     const ms = this.clock.now() - (s.openedAt ?? this.clock.now());
-    answers.push({ playerId, choice, ms });
-    // With scoring on, a right answer earns 1000 at once, falling to 500 as time runs out.
-    // With no time limit there's no clock to race, so every right answer earns 1000.
-    if (s.settings.scoring && choice === question.correct) {
-      // This question's own time, in case the timer changed while it was open.
-      const limit = s.deadline === null || s.openedAt === null ? null : s.deadline - s.openedAt;
-      this.player(playerId)!.points += limit ? Math.round(1000 - 500 * Math.min(1, ms / limit)) : 1000;
-    }
+    const index = answers.findIndex((a) => a.playerId === playerId);
+    if (index >= 0) answers.splice(index, 1);
+    answers.push({ playerId, choice, ms, ...(text !== undefined ? { text } : {}) });
     this.closeIfAllIn();
     return this.changed();
+  }
+
+  /**
+   * With scoring on, a right answer earns 1000 at once, falling to 500 as time
+   * runs out; with no time limit there's no clock to race, so every right
+   * answer earns 1000. Scored once the answers are judged, since an answer can
+   * change until then and the teacher may accept a typed one.
+   */
+  private score() {
+    const s = this.session;
+    const question = this.question;
+    if (!s.settings.scoring || !question) return;
+    const accepted = s.acceptedTyped?.[s.index] ?? [];
+    // This question's own time (with any time added), in case the timer changed while it was open.
+    const limit = s.limitMs ?? null;
+    for (const a of s.answers[s.index] ?? []) {
+      if (!isRight(question, a, accepted)) continue;
+      const player = this.player(a.playerId);
+      if (player) player.points += limit ? Math.round(1000 - 500 * Math.min(1, a.ms / limit)) : 1000;
+    }
   }
 
   /** The answers lock once everyone still connected has answered. */
@@ -206,7 +259,10 @@ export class ClassicEngine {
     const s = this.session;
     if (!Number.isFinite(seconds) || seconds <= 0) return no('Add some seconds.');
     if (s.phase !== 'QUESTION' || s.deadline === null) return no('No clock is running.');
-    s.deadline = Math.max(s.deadline, this.clock.now()) + seconds * 1000;
+    if (this.counting) return no('The question hasn’t opened yet.');
+    const later = Math.max(s.deadline, this.clock.now()) + seconds * 1000;
+    if (s.limitMs != null) s.limitMs += later - s.deadline;
+    s.deadline = later;
     return this.changed();
   }
 
@@ -217,14 +273,46 @@ export class ClassicEngine {
     return this.changed();
   }
 
+  /** The answers lock: the typed Short Answers that missed go to the teacher first, if there are any. */
   private reveal() {
     const s = this.session;
-    s.phase = 'REVEAL';
+    const question = this.question;
     s.deadline = null;
+    s.countdownUntil = null;
+    if (question && !s.noDevices && this.misses().length) {
+      s.phase = 'CHECKING';
+      return;
+    }
+    this.score();
+    s.phase = 'REVEAL';
+  }
+
+  /** The typed Short Answers on the open question that didn't match, grouped with counts. */
+  misses() {
+    const s = this.session;
+    const question = this.question;
+    if (!question) return [];
+    return missesToReview(question, (s.answers[s.index] ?? []).map((a) => ({ text: a.text, at: a.ms })));
+  }
+
+  /** The teacher has looked at the misses: the ones they accept (by key) count as right, and the answer shows. */
+  review(accept: string[]): Result {
+    const s = this.session;
+    if (s.phase !== 'CHECKING') return no('There are no answers to check.');
+    const keys = new Set(this.misses().map((m) => m.key));
+    (s.acceptedTyped ??= [])[s.index] = accept.filter((key) => keys.has(key));
+    this.score();
+    s.phase = 'REVEAL';
+    return this.changed();
   }
 
   tick(): boolean {
     const s = this.session;
+    if (s.phase === 'QUESTION' && s.countdownUntil != null && this.clock.now() >= s.countdownUntil) {
+      s.countdownUntil = null;
+      this.changed();
+      return true;
+    }
     if (s.noDevices || s.phase !== 'QUESTION' || s.deadline === null || this.clock.now() < s.deadline) return false;
     this.reveal();
     this.changed();
@@ -233,6 +321,7 @@ export class ClassicEngine {
 
   next(): Result {
     const s = this.session;
+    if (s.phase === 'QUESTION' && this.counting) return this.skipCountdown();
     if (s.phase !== 'REVEAL') return no('Show the answer first.');
     if (s.index + 1 < s.questions.length) return this.open(s.index + 1);
     s.phase = 'REPORT';
@@ -253,18 +342,30 @@ export class ClassicEngine {
 
 /** How the class did on each question asked, and how each student did. */
 export function reportOf(s: ClassicSession): ClassicReport {
-  const asked = s.answers.map((answers, i) => ({ answers, question: s.questions[i] }));
+  const asked = s.answers.map((answers, i) => ({ answers, question: s.questions[i], accepted: s.acceptedTyped?.[i] ?? [] }));
   return {
-    questions: asked.map(({ answers, question }) => ({
+    questions: asked.map(({ answers, question, accepted }) => ({
       prompt: question.prompt,
-      correct: answers.filter((a) => a.choice === question.correct).length,
+      correct: answers.filter((a) => isRight(question, a, accepted)).length,
       answered: answers.length,
       counts: question.choices.map((_, c) => answers.filter((a) => a.choice === c).length),
+      ...(question.kind
+        ? {
+            kind: question.kind,
+            answer: answerText(question),
+            typed: groupTyped(question, answers.map((a) => ({ text: a.text, at: a.ms })), accepted).map((g) => ({
+              text: g.text,
+              count: g.count,
+              right: g.right,
+              accepted: accepted.includes(g.key),
+            })),
+          }
+        : {}),
     })),
     students: s.players
       .map((p) => {
-        const mine = asked.flatMap(({ answers, question }) =>
-          answers.filter((a) => a.playerId === p.id).map((a) => a.choice === question.correct),
+        const mine = asked.flatMap(({ answers, question, accepted }) =>
+          answers.filter((a) => a.playerId === p.id).map((a) => isRight(question, a, accepted)),
         );
         return { nickname: p.nickname, correct: mine.filter(Boolean).length, answered: mine.length, points: p.points };
       })

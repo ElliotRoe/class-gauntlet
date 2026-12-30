@@ -1,3 +1,4 @@
+import { skippingCountdowns } from '../skip-countdowns';
 import { expect, test } from 'bun:test';
 import { ClassicEngine, createClassicSession } from './engine';
 import { buildClassicView } from './views';
@@ -7,7 +8,7 @@ const questions = [{ id: 'q1', prompt: '7 × 8?', choices: ['54', '56', '64'], c
 function game() {
   let seed = 3;
   const clock = { now: () => 0, random: () => ((seed = (seed * 16807) % 2147483647) / 2147483647) };
-  const engine = new ClassicEngine(createClassicSession({ code: '123456', title: 'Facts', questions, settings: { shuffleAnswers: false }, clock }), clock);
+  const engine = skippingCountdowns(new ClassicEngine(createClassicSession({ code: '123456', title: 'Facts', questions, settings: { shuffleAnswers: false }, clock }), clock));
   const ids = ['Ana', 'Ben'].map((nickname) => {
     const joined = engine.join({ nickname });
     if (!joined.ok) throw new Error(joined.message);

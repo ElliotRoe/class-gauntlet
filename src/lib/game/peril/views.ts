@@ -1,5 +1,6 @@
 import type { PerilPhase, PerilSession } from './types';
 import { richShown, type RichQuestion } from '../../rich/text';
+import { answerText, isTyped } from '../answers';
 
 /**
  * What a Peril! screen may see. The projector gets the public view; each
@@ -45,6 +46,13 @@ export type PerilView = {
     row: number;
     value: number;
     treasureTrove: boolean;
+    /** The Answer Kind: null for Multiple Choice. */
+    kind: 'short' | 'number' | null;
+    /** The teacher is checking a typed Short Answer that didn't match; what was typed shows on the teacher's screen only. */
+    checking: boolean;
+    checkingText: string | null;
+    /** Short Answer and Number Answer, once revealed: the right answer in words. */
+    answerText: string | null;
     /** Hidden while a Treasure Trove's Wager is set. */
     prompt: string | null;
     choices: string[] | null;
@@ -66,7 +74,7 @@ export type PerilView = {
     remainingMs: number | null;
     correct: number | null;
     explanation: string | null;
-    result: null | { name: string | null; choice: number | null; correct: boolean; points: number };
+    result: null | { name: string | null; choice: number | null; text?: string | null; correct: boolean; points: number };
   };
   standings: PerilStanding[];
   /** Only in a student's view. */
@@ -83,6 +91,8 @@ export type PerilView = {
     canWager: boolean;
     canChooseTeam: boolean;
     myVote: number | null;
+    /** True when this student is the one who types the Team's answer. */
+    typesAnswer: boolean;
     myWager: number | null;
     maxWager: number;
   };
@@ -174,6 +184,10 @@ export function buildPerilView(
             row: open.row,
             value: tile.value,
             treasureTrove: tile.treasureTrove,
+            kind: tile.question.kind ?? null,
+            checking: s.phase === 'ANSWERING' && !!open.checking,
+            checkingText: s.phase === 'ANSWERING' && open.checking && !viewer ? (open.typed ?? null) : null,
+            answerText: revealed && tile.question.kind ? answerText(tile.question) : null,
             prompt: s.phase === 'WAGERING' ? null : tile.question.prompt,
             choices: s.phase === 'WAGERING' ? null : tile.question.choices,
             rich: richShown(tile.question, s.phase !== 'WAGERING', !!revealed),
@@ -187,7 +201,7 @@ export function buildPerilView(
             wagered: open.wagers.length,
             wager: open.wager,
             tally:
-              onAnsweringTeam && s.phase === 'ANSWERING'
+              onAnsweringTeam && s.phase === 'ANSWERING' && !isTyped(tile.question)
                 ? tile.question.choices.map(
                     (_, i) => open.votes.filter((vote) => vote.choice === i).length,
                   )
@@ -212,6 +226,9 @@ export function buildPerilView(
 
   if (viewer) {
     const contender = viewerContender;
+    const typed = !!tile && isTyped(tile.question);
+    const typesAnswer =
+      typed && s.phase === 'ANSWERING' && !open?.checking && (open?.buzzer ? open.buzzer === viewer.id : contender !== null && contender === open?.answering);
     view.me = {
       id: viewer.id,
       nickname: viewer.nickname,
@@ -220,7 +237,8 @@ export function buildPerilView(
       rank: standings.find((row) => row.id === contender)?.rank ?? 0,
       canPick: s.phase === 'BOARD' && contender !== null && contender === s.control,
       canBuzz: s.phase === 'BUZZING' && contender !== null && !open?.lockedOut.includes(contender),
-      canAnswer: s.phase === 'ANSWERING' && (solo ? open?.buzzer === viewer.id : onAnsweringTeam),
+      canAnswer: typed ? typesAnswer : s.phase === 'ANSWERING' && (solo ? open?.buzzer === viewer.id : onAnsweringTeam),
+      typesAnswer,
       canWager: s.phase === 'WAGERING' && contender !== null && contender === open?.answering,
       canChooseTeam:
         s.settings.teams?.assign === 'manual' && (s.phase === 'LOBBY' || !viewer.teamId),

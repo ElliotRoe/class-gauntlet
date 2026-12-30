@@ -61,10 +61,16 @@ export class Rig {
   start() {
     this.engine.start();
     this.engine.next();
+    this.skipCountdown();
     return this;
+  }
+  /** Previews show the question itself, not the Countdown before it. */
+  skipCountdown() {
+    if (this.engine.counting) this.engine.skipCountdown();
   }
   /** The answering Team answers (every member votes, or the teacher judges with no devices). */
   answer(right: boolean, choice?: number) {
+    this.skipCountdown();
     const open = this.s.open!;
     if (this.s.noDevices) return this.engine.judge(right);
     const pick = choice ?? (right ? open.question.correct : (open.question.correct + 1) % open.question.choices.length);
@@ -78,7 +84,9 @@ export class Rig {
     return { ok: true } as const;
   }
   next() {
-    return this.engine.next();
+    const result = this.engine.next();
+    this.skipCountdown();
+    return result;
   }
   /** Turns go round with nobody getting it, until `teamId` is answering. */
   skipTo(teamId: string) {
@@ -422,9 +430,16 @@ export const scenes: Scene[] = [
   {
     id: 'no-devices-judge',
     title: 'No devices: Right or Wrong',
-    note: 'The teacher judges the answer the Team gives out loud (the buttons work here).',
+    note: 'The teacher taps the answer the Team gives out loud (the buttons work here); then taps a castle, and the result plays.',
     group: 'No student devices',
     setup: () => ({ rig: new Rig({ devices: false }).start() }),
+    play: (rig) => ({
+      ms: 2600,
+      steps: [
+        () => rig.engine.answerFor(rig.engine.session.open!.question.correct),
+        () => rig.engine.chooseFor(rig.engine.targets(rig.order[0])[0]),
+      ],
+    }),
   },
   {
     id: 'no-devices-target',
@@ -437,5 +452,7 @@ export const scenes: Scene[] = [
       rig.answer(true);
       return { rig };
     },
+    // After a moment the teacher clicks a castle, and the Cannon fires at it.
+    play: (rig) => ({ ms: 2000, steps: [() => {}, () => rig.engine.chooseFor(rig.engine.targets(rig.order[0])[1] ?? rig.engine.targets(rig.order[0])[0])] }),
   },
 ];

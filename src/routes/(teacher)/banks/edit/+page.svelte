@@ -7,6 +7,7 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { ArrowLeft, Copy, ImagePlus, Play, Plus, Redo2, Share2, Sigma, Trash2, Undo2 } from '@lucide/svelte';
+  import { answerText, KIND_LABEL } from '#lib/game/answers.ts';
   import { randomId } from '#lib/game/engine.ts';
   import type { Question, QuestionBank } from '#lib/game/types.ts';
   import { browse, libraryTopics, type QuestionFilter } from '#lib/questions/browse.ts';
@@ -217,9 +218,13 @@
                 <button class="read" onclick={() => (editing = { question, isNew: false })} aria-label="Edit question: {question.prompt}">
                   {#if needsPicture(question)}<span class="picture-badge"><ImagePlus size={13} aria-hidden="true" /> Needs a Picture</span>{/if}
                   <strong class="prompt"><Rich rich={question.rich?.prompt} text={question.prompt} /></strong>
-                  <span class="choices">
-                    {#each question.choices as c, ci (ci)}<span class:right={ci === question.correct}>{letter(ci)}. <Rich rich={question.rich?.choices[ci]} text={c} /></span>{/each}
-                  </span>
+                  {#if question.kind}
+                    <span class="choices"><span class="kind">{KIND_LABEL[question.kind]}</span><span class="right">{answerText(question)}</span></span>
+                  {:else}
+                    <span class="choices">
+                      {#each question.choices as c, ci (ci)}<span class:right={ci === question.correct}>{letter(ci)}. <Rich rich={question.rich?.choices[ci]} text={c} /></span>{/each}
+                    </span>
+                  {/if}
                   {#if question.topics?.length || question.explanation}
                     <span class="extra">
                       {#each question.topics ?? [] as t (t)}<span class="topic">{t}</span>{/each}
@@ -490,6 +495,14 @@
   .choices .right {
     color: var(--good);
     font-weight: 800;
+  }
+  .choices .kind {
+    padding: 0 0.45rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
   }
   .extra {
     display: flex;

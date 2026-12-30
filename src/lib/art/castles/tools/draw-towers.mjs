@@ -258,6 +258,12 @@ function squareCrumble(g) {
 
 function slimTower() {
   const g = new Grid(W, W);
+  // a short recessed curtain wall joining the shaft to the keep (cols 19..20; the keep's own
+  // outline is col 21), so no ground or glow shows between them: shaded stone, its coursing
+  // in S4, a cap of ink under the collar. Drawn first, so the shaft's outline stays in front.
+  for (let y = 39; y <= FOOT; y++) for (let x = 19; x <= 20; x++) {
+    g.set(x, y, y === 39 ? 'O' : y === FOOT ? 'O' : (y - 40) % 4 === 3 ? 'S4' : x === 19 ? 'S3' : 'S2');
+  }
   // the shaft, cols 7..18
   body(g, 7, 39, 18, 64, (x) => cyl(x, 8, 17));
   courses(g, 8, 40, 17, 63, { h: 4, w: 4, bend: (x) => (x >= 10 && x <= 15 ? 1 : 0) });

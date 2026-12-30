@@ -406,14 +406,15 @@ function flare() {
   writeSprite('effects/flare.sprite.json', frames, { durations: [60], tags: [{ name: 'flare', from: 0, to: 3 }], pivot: { x: 24, y: 24 } });
 }
 
-// ---------------------------------------------------------------- effects/shield (84×75 × 15)
-// A glass cylinder round a 72×72 castle drawn at (6, 5) on this canvas: 4% wider than the castle
-// each side (x 3.5..80.5), its ground arc on row 73 (the castle's foot, row 68), rising about 92%
-// of the castle's height. opts: h (height fraction), band (angle of the light band, or null),
+// ---------------------------------------------------------------- effects/shield (88×84 × 15)
+// A glass cylinder round a 72×72 castle drawn at (8, 5) on this canvas, enclosing all of it: its
+// sides clear the castle by 4 px (x 3.5..84.5), its ground arc sits at row 76 even at the sides
+// (castle row 71, below the castle's foot), so no corner of the foot pokes out under it, and its
+// top rim is above the flags. opts: h (height fraction), band (angle of the light band, or null),
 // flash (0..1 whole-body flash), ripple (radius of a ring from the hit point).
 function shieldFrame({ h = 1, band = null, flash = 0, ripple = 0, rippleFade = 0 }) {
-  const W = 84, HH = 75, g = new Grid(W, HH);
-  const cx = 42, R = 38.5, ry = 6.5, by = 67, H = 55.5 * h, ty = by - H;
+  const W = 88, HH = 84, g = new Grid(W, HH);
+  const cx = 44, R = 40.5, ry = 7, by = 76, H = 64.5 * h, ty = by - H;
   if (H < 1) return g;
   const xOf = (x) => (x - cx) / R; // -1..1 across the cylinder
   // body: dense at the sides (where we look through more glass), clear in the middle
@@ -452,7 +453,7 @@ function shieldFrame({ h = 1, band = null, flash = 0, ripple = 0, rippleFade = 0
   }
   // ripple from the hit point
   if (ripple > 0) {
-    const hx = 42, hy = by - H * 0.55;
+    const hx = cx, hy = by - H * 0.55;
     for (let y = 0; y < HH; y++) for (let x = 0; x < W; x++) {
       const px = x + 0.5, py = y + 0.5, t = xOf(px);
       if (Math.abs(t) > 1 || py < ty + ry * Math.sqrt(1 - t * t) || py > by + ry * Math.sqrt(1 - t * t)) continue;
@@ -499,7 +500,7 @@ function shield() {
   writeSprite('effects/shield.sprite.json', frames, {
     durations: [60, 60, 60, 60, 60, 60, 120, 120, 120, 120, 120, 120, 60, 60, 60],
     tags: [{ name: 'rise', from: 0, to: 5 }, { name: 'idle', from: 6, to: 11 }, { name: 'hit', from: 12, to: 14 }],
-    pivot: { x: 42, y: 73 },
+    pivot: { x: 44, y: 83 },
   });
 }
 

@@ -9,6 +9,7 @@ import type { Target } from './game/castles/types';
 import type { View } from './game/views';
 import type { HostMessage, StudentMessage } from './protocol';
 import { receivePicture } from './rich/pictures.svelte';
+import { afterDrop, afterView, type PlayerStatus } from './player-status';
 
 /**
  * A student's device. It dials the teacher's tab by room code, introduces
@@ -46,15 +47,7 @@ export const CANT_REACH_GAME =
 /** Whether this device says it's online (it may still be behind a filter). */
 export const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
 
-export type PlayerStatus =
-  | 'idle'
-  | 'connecting'
-  /** In the game and live. */
-  | 'playing'
-  /** Was in the game; trying to get back to the teacher's tab. */
-  | 'reconnecting'
-  | 'denied'
-  | 'removed';
+export type { PlayerStatus };
 
 class StudentLink {
   status = $state<PlayerStatus>('idle');
@@ -66,6 +59,8 @@ class StudentLink {
   castlesView = $state.raw<CastlesView | null>(null);
   /** When the class's answers lock (Peril!: when the running clock ends), on this device's clock. */
   deadline = $state<number | null>(null);
+  /** When the Countdown before the next question ends, on this device's clock; null when none is running. */
+  countdownEnds = $state<number | null>(null);
   problem = $state('');
   notice = $state('');
   /** Set after a few seconds of trying, to suggest checking the code. */
@@ -105,6 +100,8 @@ class StudentLink {
     peer.on('open', () => this.#dial());
     peer.on('error', (error) => {
       if (this.#peer !== peer) return;
+      // The Session is over and the teacher's tab has hung up: nothing to get back to.
+      if (this.status === 'finished') return;
       if (error.type === 'peer-unavailable') {
         if (this.#joinedOnce) {
           // The teacher's tab may be reloading; keep trying quietly.
@@ -149,8 +146,9 @@ class StudentLink {
     connection.on('close', () => {
       if (this.#connection !== connection) return;
       this.#connection = null;
-      if (this.status === 'playing' || this.status === 'connecting') {
-        this.status = 'reconnecting';
+      const next = afterDrop(this.status);
+      if (next !== this.status) {
+        this.status = next;
         this.#joinedOnce = true;
       }
     });
@@ -179,7 +177,11 @@ class StudentLink {
         this.classicView = view.mode === 'classic' ? view : null;
         this.castlesView = view.mode === 'castles' ? view : null;
         this.deadline = remainingMs != null ? Date.now() + remainingMs : null;
+        const countdownMs =
+          view.mode === 'classic' ? view.countdownMs : view.mode === 'castles' ? view.open?.countdownMs : view.mode === 'champion' ? view.question?.countdownMs : null;
+        this.countdownEnds = countdownMs != null ? Date.now() + countdownMs : null;
         if (view.phase === 'ENDED') saveSeat(this.code, null);
+        this.status = afterView(this.status, view.phase);
         break;
       }
       case 'denied':
@@ -211,6 +213,36 @@ class StudentLink {
 
   #send(message: StudentMessage) {
     if (this.#connection?.open) this.#connection.send(message);
+  }
+
+  /** Champion: a classmate's typed answer (Short Answer or Number Answer). */
+  answerTyped(text: string) {
+    const attemptId = this.view?.question?.attemptId;
+    if (attemptId) this.#send({ type: 'answer', attemptId, choice: -1, text });
+  }
+
+  /** Champion: the Champion's typed answer. */
+  oneAnswerTyped(text: string) {
+    const attemptId = this.view?.question?.attemptId;
+    if (attemptId) this.#send({ type: 'one-answer', attemptId, choice: -1, text });
+  }
+
+  /** Peril!: the typed answer, from the student who buzzed. */
+  perilTyped(text: string) {
+    this.#send({ type: 'peril-typed', text });
+  }
+
+  classicTyped(text: string) {
+    this.#send({ type: 'classic-answer', choice: -1, text });
+  }
+
+  /** Castles: a typed answer for the Team, and a vote among the answers the Team typed. */
+  castleTyped(text: string) {
+    this.#send({ type: 'castle-vote', choice: -1, text });
+  }
+
+  castlePick(key: string) {
+    this.#send({ type: 'castle-pick', key });
   }
 
   answer(choice: number) {

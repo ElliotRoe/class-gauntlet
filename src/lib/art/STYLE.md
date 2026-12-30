@@ -108,7 +108,7 @@ Sizes are art pixels. Draw at the size in the table so things that sit side by s
 | Kind | Canvas | Shown at | Notes |
 |---|---|---|---|
 | Icon (lifelines, answer symbols, coin, small UI badges) | **16×16** | 2–4× | keep a 1 px clear margin; it should read as a silhouette at 2× |
-| Avatar (student) | **12×12** (head and shoulders) | 3–5× | a face, hair, a coloured top; one avatar per sheet, or frames of one avatar |
+| Avatar (student) | **12×12** (an ink-outlined tile) | 3–5× | not a person: a symmetric 5×5 pattern of 2×2 blocks with two eyes and a mouth, in one colour ramp |
 | Small character (villager, crowd) | 8–12 wide × 12–16 tall | the scene's scale | Castles' villagers are 8×12, guards 10×15 |
 | Big character / mascot | up to 40 tall | the scene's scale | read from silhouette and motion first |
 | Game Mode thumbnail (Games page tile) | **72×45** (16:10) | the largest whole scale that fits (4× at the Games page's 320 px tiles) | like `castles-logo`; may carry the mode's wordmark |

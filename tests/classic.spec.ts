@@ -30,7 +30,8 @@ test('Classic: everyone answers, the reveal names nobody, and the report lands i
 
   await expect(teacher.getByText('Question 1 of 2')).toBeVisible();
   await ana.getByRole('button', { name: /^[A-D]: 8$/ }).click();
-  await expect(ana.getByRole('heading', { name: 'Locked in!' })).toBeVisible();
+  // Ana can still change her answer until time's up.
+  await expect(ana.getByText(/Locked in. Tap another to change it/)).toBeVisible();
   await ben.getByRole('button', { name: /^[A-D]: −8$/ }).click();
   await expect(teacher.getByText('50% got it right')).toBeVisible();
   await expect(teacher.locator('.question')).not.toContainText('Ana');

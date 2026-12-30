@@ -75,7 +75,7 @@ test('screens', async ({ browser }) => {
   // Q2 (B = -6): Ana polls from the big screen, then misses twice to end the round.
   await t.getByRole('button', { name: /Next question/ }).click();
   for (const k of kids.slice(1)) await k.getByRole('button', { name: /^[A-D]: −6$/ }).click();
-  await t.getByRole('button', { name: 'Poll the Class' }).click({ timeout: 10_000 });
+  await t.getByRole('button', { name: 'Ask the Class' }).click({ timeout: 10_000 });
   await shot(t, '19-poll-mode');
   await t.getByRole('button', { name: /^[A-D]: −6$/ }).click();
   await t.waitForTimeout(300);

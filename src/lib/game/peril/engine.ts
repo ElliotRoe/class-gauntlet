@@ -7,6 +7,7 @@ import {
   type Result,
 } from '../engine';
 import { withShuffledChoices } from '../choices';
+import { cleanTyped, isRight, isTyped, matchKey, parseNumber, typedKey } from '../answers';
 import {
   BUZZ_GRACE_MS,
   DEFAULT_PERIL_SETTINGS,
@@ -29,6 +30,10 @@ import {
  * With no student devices the Teams have no members: the teacher taps the Team that
  * buzzed (buzzFor), the choice it gave (answerFor) and a Treasure Trove's
  * Wager (wagerFor). Only the Buzz has a clock.
+ *
+ * A Short Answer or Number Answer is typed by the student who buzzed, for their
+ * Team (on a Team's Treasure Trove, by whichever member sends one first). A
+ * typed Short Answer that didn't match waits for the teacher to check it.
  */
 
 const ok: Result = { ok: true };
@@ -282,7 +287,7 @@ export class PerilEngine {
     const tile = this.tileAt(column, row);
     if (!tile || s.played.includes(`${column}:${row}`)) return no('That tile has been played.');
     // The board holds its own copy of each question, so the shuffled choices are what every screen reads.
-    if (s.settings.shuffleAnswers) tile.question = withShuffledChoices(tile.question, this.clock.random);
+    if (s.settings.shuffleAnswers && !isTyped(tile.question)) tile.question = withShuffledChoices(tile.question, this.clock.random);
     s.open = {
       column,
       row,
@@ -387,10 +392,12 @@ export class PerilEngine {
     open.answering = contender;
     open.buzzer = playerId;
     open.votes = [];
+    open.typed = null;
     open.buzzedAt = this.clock.now();
+    // A typed answer comes from the student who buzzed alone, so it gets the answer time, not a Team vote's.
     open.deadline =
       this.clock.now() +
-      (s.settings.teams ? s.settings.voteSeconds : s.settings.answerSeconds) * 1000;
+      (s.settings.teams && !isTyped(this.openTile!.question) ? s.settings.voteSeconds : s.settings.answerSeconds) * 1000;
     s.phase = 'ANSWERING';
     return this.changed();
   }
@@ -418,9 +425,56 @@ export class PerilEngine {
     const tile = this.openTile;
     if (!s.noDevices) return no('Students answer on their devices.');
     if (s.phase !== 'ANSWERING' || !open?.answering || !tile) return no('There’s nothing to answer.');
+    if (isTyped(tile.question)) return no('Enter the answer they gave.');
     if (!Number.isInteger(choice) || choice < 0 || choice >= tile.question.choices.length)
       return no('Pick one of the answers.');
     open.votes = [{ playerId: open.answering, choice, at: this.clock.now() }];
+    return this.settle();
+  }
+
+  /** With no student devices, a Short Answer or Number Answer: the teacher's Right or Wrong, or the number the Team said. */
+  answerForTyped(input: { judged?: boolean; text?: string }): Result {
+    const s = this.session;
+    const open = s.open;
+    const tile = this.openTile;
+    if (!s.noDevices) return no('Students answer on their devices.');
+    if (s.phase !== 'ANSWERING' || !open?.answering || !tile) return no('There’s nothing to answer.');
+    if (tile.question.kind === 'short') {
+      if (typeof input.judged !== 'boolean') return no('Mark the answer right or wrong.');
+      open.judged = input.judged;
+    } else if (tile.question.kind === 'number') {
+      const text = cleanTyped(input.text);
+      if (parseNumber(text) === null) return no('Type the number they said.');
+      open.typed = text;
+    } else return no('Pick one of the answers.');
+    return this.settle();
+  }
+
+  /** A typed answer for the Team: from the student who buzzed (or, on a Team's Treasure Trove, any member). */
+  answerTyped(playerId: string, typed: string): Result {
+    const s = this.session;
+    const open = s.open;
+    const tile = this.openTile;
+    if (s.phase !== 'ANSWERING' || !open || !tile || open.checking) return no('There’s nothing to answer.');
+    if (!isTyped(tile.question)) return no('Pick one of the answers.');
+    const answering = open.buzzer ? open.buzzer === playerId : this.contenderOf(playerId) === open.answering;
+    if (!answering) return no(open.buzzer ? 'The student who buzzed answers for the Team.' : 'It’s not your turn to answer.');
+    const text = cleanTyped(typed);
+    if (!text) return no('Type an answer.');
+    if (tile.question.kind === 'number' && typedKey(tile.question, text) === null) return no('That isn’t a number.');
+    open.typed = text;
+    open.votes = [{ playerId, choice: -1, at: this.clock.now() }];
+    return this.settle();
+  }
+
+  /** The teacher has checked the typed Short Answer that didn't match: accepted or not, it's scored. */
+  review(accept: string[]): Result {
+    const s = this.session;
+    const open = s.open;
+    if (s.phase !== 'ANSWERING' || !open?.checking) return no('There’s no answer to check.');
+    const key = matchKey(open.typed ?? '');
+    open.acceptedTyped = [...(open.acceptedTyped ?? []), ...accept.filter((k) => k === key)];
+    open.checking = false;
     return this.settle();
   }
 
@@ -434,6 +488,7 @@ export class PerilEngine {
       : open.buzzer === playerId;
     if (!answering) return no('It’s not your turn to answer.');
     if (open.buzzedAt != null && this.clock.now() < open.buzzedAt + BUZZ_GRACE_MS) return no('Look at the answers first.');
+    if (isTyped(tile.question)) return no('Type your answer.');
     if (!Number.isInteger(choice) || choice < 0 || choice >= tile.question.choices.length)
       return no('Pick one of the answers.');
     open.votes = open.votes.filter((vote) => vote.playerId !== playerId);
@@ -477,8 +532,18 @@ export class PerilEngine {
     const open = s.open!;
     const tile = this.openTile!;
     const contender = open.answering!;
-    const choice = this.chosen();
-    const correct = choice === tile.question.correct;
+    const q = tile.question;
+    const typed = isTyped(q);
+    // A typed Short Answer that didn't match waits for the teacher, once.
+    if (typed && q.kind === 'short' && !s.noDevices && open.typed && !open.checking && !isRight(q, { text: open.typed }, open.acceptedTyped ?? []) && !open.acceptedTyped) {
+      open.checking = true;
+      open.deadline = null;
+      return this.changed();
+    }
+    const choice = typed ? null : this.chosen();
+    const correct = typed
+      ? (open.judged ?? isRight(q, { text: open.typed }, open.acceptedTyped ?? []))
+      : choice === q.correct;
     const stake = open.wager ?? tile.value;
     const points = correct
       ? stake
@@ -486,19 +551,22 @@ export class PerilEngine {
         ? -stake
         : 0;
     this.addPoints(contender, points);
-    open.result = { contender, choice, correct, points };
+    open.result = { contender, choice, correct, points, ...(typed ? { text: open.typed ?? null } : {}) };
     if (correct) {
       s.control = contender;
       const buzzer = open.buzzer && this.player(open.buzzer);
       if (buzzer) buzzer.buzzesWon++;
       for (const vote of open.votes) {
-        const voter = vote.choice === choice && this.player(vote.playerId);
+        const voter = (typed || vote.choice === choice) && this.player(vote.playerId);
         if (voter) voter.rightVotes++;
       }
     } else {
       open.lockedOut.push(contender);
       open.answering = null;
       open.buzzer = null;
+      open.typed = null;
+      open.judged = null;
+      delete open.acceptedTyped;
       if (open.wager === null && this.contenders().some((c) => !open.lockedOut.includes(c)))
         return this.arm();
     }

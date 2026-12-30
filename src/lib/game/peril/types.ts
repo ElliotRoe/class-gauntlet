@@ -109,10 +109,20 @@ export type OpenTile = {
   deadline: number | null;
   /** When the last Buzz on a Student Device landed; answers wait a moment after it. Absent in games saved before it existed. */
   buzzedAt?: number | null;
+  /** Short Answer or Number Answer: what the student who buzzed typed for their Team (with no student devices, the number the teacher typed). */
+  typed?: string | null;
+  /** Short Answer with no student devices: the teacher's Right or Wrong. */
+  judged?: boolean | null;
+  /** The teacher is checking a typed Short Answer that didn't match. */
+  checking?: boolean;
+  /** Typed Short Answers the teacher accepted on this Tile (by match key). */
+  acceptedTyped?: string[];
   result: null | {
     /** null when nobody answered. */
     contender: string | null;
     choice: number | null;
+    /** What was typed, for a Short Answer or Number Answer. */
+    text?: string | null;
     correct: boolean;
     points: number;
   };
